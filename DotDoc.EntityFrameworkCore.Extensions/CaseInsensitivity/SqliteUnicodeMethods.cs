@@ -59,6 +59,11 @@ internal static class SqliteUnicodeMethods
     /// </summary>
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
+    /// <summary>
+    /// The characters SQL Server's collation compares as two letters: ß (ss), æ and Æ (ae), œ and Œ (oe).
+    /// </summary>
+    private static readonly SearchValues<char> ExpandedCharacters = SearchValues.Create("ßæÆœŒ");
+
     #endregion private fields
 
     #region public methods
@@ -73,12 +78,13 @@ internal static class SqliteUnicodeMethods
     /// Uses the culture-aware compare on the whole strings, so letters are compared before accents (a natural sort order),
     /// precomposed and decomposed accents are equal and ignorable characters are skipped.
     /// Trailing spaces are ignored, as SQL Server does (so 'abc' equals 'abc ').
+    /// ß, æ and œ (and Æ and Œ) are compared as ss, ae and oe, as SQL Server does (so 'straße' equals 'STRASSE').
     /// </remarks>
     public static int Compare(string? value1, string? value2)
     {
         return value1 is null || value2 is null
             ? Culture.CompareInfo.Compare(value1, value2, CompareOptions)
-            : Culture.CompareInfo.Compare(value1.AsSpan().TrimEnd(' '), value2.AsSpan().TrimEnd(' '), CompareOptions);
+            : Culture.CompareInfo.Compare(ExpandCharacters(value1.AsSpan().TrimEnd(' ')), ExpandCharacters(value2.AsSpan().TrimEnd(' ')), CompareOptions);
     }
 
     /// <summary>
@@ -320,6 +326,52 @@ internal static class SqliteUnicodeMethods
     #endregion public methods
 
     #region private methods
+
+    /// <summary>
+    /// Replaces the characters SQL Server's collation compares as two letters (<see cref="ExpandedCharacters"/>) with those letters.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The value with the characters replaced, or <paramref name="value"/> itself if it has none of them.</returns>
+    private static ReadOnlySpan<char> ExpandCharacters(ReadOnlySpan<char> value)
+    {
+        // .NET's culture-aware compare treats these as single letters, unlike SQL Server. Most values have none of them, so nothing is
+        // allocated for those. SQL Server doesn't expand the capital sharp s (U+1E9E), which it doesn't even treat as equal to ß, so it's left alone.
+        int index = value.IndexOfAny(ExpandedCharacters);
+
+        if (index < 0)
+        {
+            return value;
+        }
+
+        StringBuilder expanded = new(value.Length + 8);
+        expanded.Append(value[..index]);
+
+        foreach (char c in value[index..])
+        {
+            switch (c)
+            {
+                case 'ß':
+                    expanded.Append("ss");
+                    break;
+
+                case 'æ':
+                case 'Æ':
+                    expanded.Append("ae");
+                    break;
+
+                case 'œ':
+                case 'Œ':
+                    expanded.Append("oe");
+                    break;
+
+                default:
+                    expanded.Append(c);
+                    break;
+            }
+        }
+
+        return expanded.ToString();
+    }
 
     /// <summary>
     /// Checks a LIKE pattern isn't longer than SQLite's limit.

@@ -183,6 +183,36 @@ public class CaseInsensitivityTests
     }
 
     /// <summary>
+    /// Test a unique index on a NOCASE column treats ß as ss, as SQL Server's collation does.
+    /// </summary>
+    /// <param name="firstValue">The value inserted first.</param>
+    /// <param name="secondValue">The value inserted second, which the index treats as a duplicate.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [TestMethod]
+    [DataRow("straße", "STRASSE", DisplayName = "UniqueIndex ß and SS")]
+    [DataRow("Æble", "aeble", DisplayName = "UniqueIndex Æ and ae")]
+    [DataRow("œuvre", "OEUVRE", DisplayName = "UniqueIndex œ and OE")]
+    public async Task UseSqliteNoCaseReplacement_UniqueIndex_RejectsExpandedDuplicate(string firstValue, string secondValue)
+    {
+        // ARRANGE
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            DatabaseTypes.Sqlite,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement())
+            .ConfigureAwait(false);
+
+        const string createTableSql = $"CREATE TABLE UniqueNoCase (Name TEXT COLLATE {SqliteUnicodeFunctionNames.NoCaseCollation} UNIQUE)";
+
+        await context.Database.ExecuteSqlRawAsync(createTableSql, this._testContext.CancellationToken).ConfigureAwait(false);
+        await context.Database.ExecuteSqlAsync($"INSERT INTO UniqueNoCase (Name) VALUES ({firstValue})", this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ACT / ASSERT
+        SqliteException exception = await Assert.ThrowsExactlyAsync<SqliteException>(() => context.Database.ExecuteSqlAsync($"INSERT INTO UniqueNoCase (Name) VALUES ({secondValue})", this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+
+        Assert.AreEqual(SQLitePCL.raw.SQLITE_CONSTRAINT_UNIQUE, exception.SqliteExtendedErrorCode, "Unexpected error code");
+    }
+
+    /// <summary>
     /// Test UseSqliteNoCaseReplacement with a connection that was opened before it was given to EF Core.
     /// </summary>
     /// <param name="inMemory">Whether the database is in memory (the usual reason for opening the connection first) or a file.</param>

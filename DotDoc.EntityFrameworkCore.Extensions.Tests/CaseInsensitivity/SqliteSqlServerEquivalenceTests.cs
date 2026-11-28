@@ -106,6 +106,11 @@ public class SqliteSqlServerEquivalenceTests
     [DataRow("apple", "Éclair", -1, DisplayName = "Compare Sort order ignores case and accents first")]
     [DataRow("Éclair", "Zebra", -1, DisplayName = "Compare Non-ASCII letter sorts with its base letter")]
     [DataRow("b", "a", 1, DisplayName = "Compare Greater")]
+    [DataRow("straße", "STRASSE", 0, DisplayName = "Compare ß equals ss")]
+    [DataRow("æble", "AEBLE", 0, DisplayName = "Compare æ equals ae")]
+    [DataRow("ŒUVRE", "oeuvre", 0, DisplayName = "Compare Œ equals oe")]
+    [DataRow("strasse", "straßf", -1, DisplayName = "Compare ß sorts as ss")]
+    [DataRow("ẞx", "ssx", 1, DisplayName = "Compare Capital sharp s is not expanded")]
     public async Task NoCaseCollation_Compare_MatchesSqlServerCollation(string value1, string value2, int? expected)
     {
         // ARRANGE

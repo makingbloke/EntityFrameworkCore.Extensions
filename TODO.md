@@ -21,9 +21,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Documentation
 
-20. **The ReadMe has no 7.0.0.0 upgrade notice for the biggest breaking changes** (medium, read).
-    * **Why:** the only 7.0.0.0 notice is for `IsUniqueConstraintException`. Callers will also hit: the `WithTableHints` signature change (every call stops compiling); `UseCaseInsensitiveCollation` now needing SQL Server 2019 and giving collation conflicts on existing databases; `REINDEX NOCASE` on SQLite; and the `CaseInsensitivity` namespace move.
-    * **Fix:** a short "Upgrading to 7.0.0.0" section, one line each, pointing to the ChangeLog.
 
 #### Tests
 
@@ -78,6 +75,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Back burner
 
-7. **The NOCASE replacement probably doesn't match SQL Server for ß, æ and œ** (medium; SQLite side reproduced, SQL Server not run).
-   * **Why:** .NET's ICU comparison treats `'ß'` and `'ss'` (and `'æ'` / `'ae'`, `'œ'` / `'oe'`) as different, so `'straße' = 'STRASSE' COLLATE NOCASE` is false and `nocase_instr('Straße x', 'SS')` is 0. SQL Server's Latin1_General collations are understood to treat ß as ss, which also affects unique indexes; æ and œ are less certain.
-   * **Fix:** add these rows to `NoCaseCollation_Compare_MatchesSqlServerCollation` and `NoCaseInstr_Search_MatchesSqlServerCharIndex` and run them on SQL Server. If they differ, document it, or expand these characters before comparing (which changes the index order, so needs `REINDEX NOCASE`).
+7. **The NOCASE string methods don't match SQL Server for ß, æ and œ** (medium; reproduced on both).
+   * **Why:** the `NOCASE` collation now expands `ß`, `æ` / `Æ` and `œ` / `Œ` to `ss`, `ae` and `oe` before comparing (`SqliteUnicodeMethods.ExpandCharacters`), as SQL Server's `Latin1_General_100_CI_AS_SC_UTF8` does, but the `nocase_*` functions still use .NET's ICU search, which treats them as single letters. So `nocase_instr('Straße x', 'SS')` is 0 on SQLite, where SQL Server's `CHARINDEX` gives 5, and `'Straße' LIKE '%SS%'` matches on SQL Server but not with `nocase_like`. Documented under Limitations in the ReadMe. SQL Server doesn't expand the capital sharp s (U+1E9E).
+   * **Fix:** expand the characters in the `nocase_*` functions too. Expanding changes string lengths, so positions (`nocase_instr`, and the matches `nocase_replace` and the trims remove) must be mapped back to the original string. First find out on SQL Server what it does with a search that matches half an expansion (e.g. `'as'` in `'straße'`), `Replace` / `Trim` of part of a `ß`, and whether `LIKE`'s `_` matches `ß` as one character or two. `nocase_like` has its own matcher, so it's the biggest piece. Also check SQL Server for other expansions (e.g. `ĳ`, `ﬁ`, `ﬂ`).

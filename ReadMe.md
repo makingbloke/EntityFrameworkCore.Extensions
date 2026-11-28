@@ -16,9 +16,23 @@ EntityFrameworkCore.Extensions is a set of utility extension methods for Entity 
 
 The library and tests use .Net 11.0 and Entity Framework Core v11. 
 
+## Upgrading to 7.0.0.0
+
+Version 7.0.0.0 has breaking changes. These are the ones most likely to affect existing code; see the [ChangeLog](https://github.com/makingbloke/EntityFrameworkCore.Extensions/blob/master/ChangeLog.md) for the full list.
+
+* `WithTableHints` now takes a builder that names the entity type each set of hints is for. Replace `WithTableHints(hints)` with `WithTableHints(h => h.For<TEntity>(hints))`. A hint that should also apply to joined, included or subquery tables (such as `NoLock`) must now be given for each of their entity types too.
+* On SQL Server, `WithTableHints` now throws an `InvalidOperationException` if `UseTableHintExtensions()` hasn't been called. Previously the hints were silently ignored.
+* `ExecuteDeleteGetRowsAsync`, `ExecuteInsertAsync`, `ExecuteInsertGetRowAsync`, `ExecuteUpdateGetRowsAsync` and the `ExecuteUpsert` methods now throw an `InvalidOperationException` if `UseExecuteUpdateExtensions()` hasn't been called when configuring the context.
+* `SqlServerTableHints.Updlock` is renamed `UpdLock`, and `SqlServerTableHints.SpacialWindowMaxCells` is renamed `SpatialWindowMaxCells`.
+* `UtilityExtensions` is split into `GuidExtensions`, `DatabaseExistsExtensions`, `GetDbContextExtensions`, `DelimitedIdentifierExtensions` and `CaseInsensitiveCollationExtensions`. Calls made as extension methods still work (apart from the namespace change below), but calls through the `UtilityExtensions` class name need updating, and existing code must be recompiled.
+* `UseCaseInsensitiveCollation` has moved to the `DotDoc.EntityFrameworkCore.Extensions.CaseInsensitivity` namespace. Add `using DotDoc.EntityFrameworkCore.Extensions.CaseInsensitivity;` where it is called.
+* On SQL Server, `UseCaseInsensitiveCollation` now sets the database collation to `Latin1_General_100_CI_AS_SC_UTF8` instead of `SQL_Latin1_General_CP1_CI_AS`, which needs SQL Server 2019 or later. Existing columns keep the old collation, and comparing or joining them with new columns throws a collation conflict error, so regenerate existing databases or change the collation of each string column.
+* The SQLite NoCase replacement (`UseSqliteNoCaseReplacement`) is now accent sensitive, to match SQL Server. Run `REINDEX NOCASE` once on existing SQLite databases with indexes on NOCASE columns, on a connection that uses `UseSqliteNoCaseReplacement()` (e.g. `context.Database.ExecuteSqlRawAsync("REINDEX NOCASE")`).
+
 ## Limitations
 
 * SQLite and SQL Server are the only databases currently supported.
+* With `UseSqliteNoCaseReplacement()`, SQLite's `NOCASE` collation treats `ß` as `ss`, `æ` as `ae` and `œ` as `oe` when comparing, sorting and grouping (including which values a unique index treats as duplicates), as SQL Server's `Latin1_General_100_CI_AS_SC_UTF8` collation (set by `UseCaseInsensitiveCollation()`) does, so `'straße' = 'STRASSE'` is true on both. The string methods on a `NOCASE` column (`Contains`, `IndexOf`, `StartsWith`, `EndsWith`, `Replace`, the `Trim` methods and `EF.Functions.Like`) still treat them as different letters on SQLite, so `Contains("SS")` doesn't find `Straße` on SQLite, but does on SQL Server.
 
 ## FreeTextSearch Extensions Example
 
