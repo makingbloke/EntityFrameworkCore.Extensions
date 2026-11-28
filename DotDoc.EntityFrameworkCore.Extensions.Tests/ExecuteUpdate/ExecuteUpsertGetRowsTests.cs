@@ -10,6 +10,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Execute;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
@@ -76,6 +77,21 @@ public class ExecuteUpsertGetRowsTests
 
         // ACT / ASSERT
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(() => source.ExecuteUpsertGetRowsAsync(setPropertyCalls, cancellationToken: this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Test ExecuteUpsertGetRowsAsync with a query that is not an EF Core query.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [TestMethod]
+    public async Task ExecuteUpsertGetRowsAsync_NonEfCoreSource_ThrowsArgumentException()
+    {
+        // ARRANGE
+        IQueryable<TestTable1> source = Array.Empty<TestTable1>().AsQueryable();
+        Action<UpdateSettersBuilder<TestTable1>> setPropertyCalls = new(builder => builder.SetProperty(e => e.TestField, "Updated TestValue"));
+
+        // ACT / ASSERT
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => source.ExecuteUpsertGetRowsAsync(setPropertyCalls, cancellationToken: this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
     }
 
     /// <summary>
@@ -448,6 +464,59 @@ public class ExecuteUpsertGetRowsTests
             .ConfigureAwait(false);
 
         Assert.HasCount(1, rows, "Unexpected count");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpsertGetRowsAsync with a database provider that is not relational.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Uses the EF Core in-memory provider, which is not relational.</remarks>
+    [TestMethod]
+    public async Task ExecuteUpsertGetRowsAsync_NonRelationalProvider_ThrowsInvalidOperationException()
+    {
+        // ARRANGE
+        DbContextOptions<PooledContext> options = new DbContextOptionsBuilder<PooledContext>()
+            .UseInMemoryDatabase(nameof(this.ExecuteUpsertGetRowsAsync_NonRelationalProvider_ThrowsInvalidOperationException))
+            .Options;
+
+        using PooledContext context = new(options);
+
+        Action<UpdateSettersBuilder<TestTable1>> setPropertyCalls = new(builder => builder.SetProperty(e => e.TestField, "Updated TestValue"));
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => context.TestTable1.ExecuteUpsertGetRowsAsync(setPropertyCalls, cancellationToken: this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+
+        Assert.Contains("is not a relational provider", exception.Message, "Unexpected exception message");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpsertGetRowsAsync on an entity with an owned type, with a database provider that is not relational.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Uses the EF Core in-memory provider, which is not relational. The provider must be checked before the entity type, so the exception
+    /// says the provider isn't relational, not that owned types aren't supported.
+    /// </remarks>
+    [TestMethod]
+    public async Task ExecuteUpsertGetRowsAsync_NonRelationalProviderOwnedType_ThrowsInvalidOperationException()
+    {
+        // ARRANGE
+        ModelBuilder modelBuilder = InMemoryConventionSetBuilder.CreateModelBuilder();
+        ExecuteUpdateTestUtils.AddCustomer(modelBuilder, owned: true);
+
+        DbContextOptions options = new DbContextOptionsBuilder()
+            .UseInMemoryDatabase(nameof(this.ExecuteUpsertGetRowsAsync_NonRelationalProviderOwnedType_ThrowsInvalidOperationException))
+            .UseModel(modelBuilder.FinalizeModel())
+            .Options;
+
+        using DbContext context = new(options);
+
+        Action<UpdateSettersBuilder<Customer>> setPropertyCalls = new(builder => builder.SetProperty(e => e.Name, "Fred"));
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => context.Set<Customer>().ExecuteUpsertGetRowsAsync(setPropertyCalls, cancellationToken: this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+
+        Assert.Contains("is not a relational provider", exception.Message, "Unexpected exception message");
     }
 
     /// <summary>

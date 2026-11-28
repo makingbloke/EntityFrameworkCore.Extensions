@@ -18,9 +18,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Bugs
 
-14. **`GetDbContext(IQueryable)` throws an undocumented `InvalidCastException` for a non-relational provider** (low, read).
-    * **Why:** `GetDbContextExtensions.cs:78-79` casts to `QueryCompiler` and `RelationalQueryContextFactory`; with the in-memory provider the factory is an `InMemoryQueryContextFactory`. This also reaches the ExecuteUpdate and TableHints methods that call it.
-    * **Fix:** check with `is` and throw a documented `ArgumentException`, as `ThrowIfNonRelationalDatabase` does.
 15. **A non-constant `useStemming` or `languageTerm` in `FreeTextSearch` gives an `InvalidCastException`** (low, read).
     * **Why:** `[NotParameterized]` only inlines captured values; an entity member (e.g. `FreeTextSearch(x.Text, s, x.Flag)`) arrives as a column, and `FreeTextSearchArguments.cs:54,58` casts it to `SqlConstantExpression`.
     * **Fix:** use a pattern match and throw an `InvalidOperationException` saying the argument must be a constant.

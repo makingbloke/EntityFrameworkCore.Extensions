@@ -6,6 +6,7 @@ using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
 using DotDoc.EntityFrameworkCore.Extensions.Execute;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using System.Data;
 
@@ -103,6 +104,38 @@ public class ExecuteQueryTests
         // ACT / ASSERT
         Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteQueryAsync<TestTable1>(sql, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
         Assert.IsInstanceOfType(e, exceptionType, "Invalid exception type");
+    }
+
+    /// <summary>
+    /// Test ExecuteQueryAsync with a database provider that is not relational.
+    /// </summary>
+    /// <param name="overload">The overload to call.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Uses the EF Core in-memory provider, which is not relational. No database is opened.</remarks>
+    [TestMethod]
+    [DataRow("FormattableString", DisplayName = "NonRelationalProvider FormattableString")]
+    [DataRow("string", DisplayName = "NonRelationalProvider string")]
+    public async Task ExecuteQueryAsync_NonRelationalProvider_ThrowsInvalidOperationException(string overload)
+    {
+        // ARRANGE
+        DbContextOptions options = new DbContextOptionsBuilder()
+            .UseInMemoryDatabase(nameof(this.ExecuteQueryAsync_NonRelationalProvider_ThrowsInvalidOperationException))
+            .Options;
+
+        using DbContext context = new(options);
+        int id = 1;
+        FormattableString formattableSql = $"SELECT * FROM TestTable1 WHERE Id = {id}";
+
+        Func<Task> action = overload switch
+        {
+            "FormattableString" => () => context.Database.ExecuteQueryAsync<TestTable1>(formattableSql, this._testContext.CancellationToken),
+            "string" => () => context.Database.ExecuteQueryAsync<TestTable1>("SELECT * FROM TestTable1", this._testContext.CancellationToken),
+            _ => throw new ArgumentException($"Unknown overload {overload}", nameof(overload))
+        };
+
+        // ACT / ASSERT
+        InvalidOperationException e = await Assert.ThrowsExactlyAsync<InvalidOperationException>(action, "Unexpected exception").ConfigureAwait(false);
+        Assert.Contains("is not a relational provider", e.Message, "Unexpected exception message");
     }
 
     /// <summary>

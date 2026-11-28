@@ -59,7 +59,7 @@ public static class TableHintExtensions
     /// </exception>
     /// <exception cref="InvalidOperationException">On SQL Server, <see cref="UseTableHintExtensions"/> was not called when configuring the DbContext, or another extension library has replaced its query generator.</exception>
     /// <remarks>
-    /// Table hints are SQL Server only. On SQLite the query is returned unchanged and <paramref name="buildAction"/> isn't called.
+    /// Table hints are SQL Server only. On SQLite, or a database provider that is not relational, the query is returned unchanged and <paramref name="buildAction"/> isn't called.
     /// The hints for an entity type are added to every use of its table in the query (including joined, included and subquery tables), and only to that
     /// table. Calling <see cref="WithTableHints"/> more than once on the same query is allowed for different tables, but different hints for the same
     /// table throw an <see cref="InvalidOperationException"/> when the query is run.

@@ -58,6 +58,20 @@ public class ExecuteDeleteGetRowsTests
     }
 
     /// <summary>
+    /// Test ExecuteDeleteGetRowsAsync with a query that is not an EF Core query.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [TestMethod]
+    public async Task ExecuteDeleteGetRowsAsync_NonEfCoreSource_ThrowsArgumentException()
+    {
+        // ARRANGE
+        IQueryable<TestTable1> source = Array.Empty<TestTable1>().AsQueryable();
+
+        // ACT / ASSERT
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => source.ExecuteDeleteGetRowsAsync(this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Test ExecuteDeleteGetRowsAsync.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
@@ -153,6 +167,27 @@ public class ExecuteDeleteGetRowsTests
 
         int rowCount = await context.TestTable1.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
         Assert.AreEqual(1, rowCount, "Unexpected count");
+    }
+
+    /// <summary>
+    /// Test ExecuteDeleteGetRowsAsync with a database provider that is not relational.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Uses the EF Core in-memory provider, which is not relational.</remarks>
+    [TestMethod]
+    public async Task ExecuteDeleteGetRowsAsync_NonRelationalProvider_ThrowsInvalidOperationException()
+    {
+        // ARRANGE
+        DbContextOptions<PooledContext> options = new DbContextOptionsBuilder<PooledContext>()
+            .UseInMemoryDatabase(nameof(this.ExecuteDeleteGetRowsAsync_NonRelationalProvider_ThrowsInvalidOperationException))
+            .Options;
+
+        using PooledContext context = new(options);
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => context.TestTable1.ExecuteDeleteGetRowsAsync(this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+
+        Assert.Contains("is not a relational provider", exception.Message, "Unexpected exception message");
     }
 
     /// <summary>

@@ -74,6 +74,21 @@ public class ExecuteInsertGetRowTests
     }
 
     /// <summary>
+    /// Test ExecuteInsertGetRowAsync with a query that is not an EF Core query.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [TestMethod]
+    public async Task ExecuteInsertGetRowAsync_NonEfCoreSource_ThrowsArgumentException()
+    {
+        // ARRANGE
+        IQueryable<TestTable1> source = Array.Empty<TestTable1>().AsQueryable();
+        Action<UpdateSettersBuilder<TestTable1>> setPropertyCalls = new(builder => builder.SetProperty(e => e.TestField, "Inserted TestValue"));
+
+        // ACT / ASSERT
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => source.ExecuteInsertGetRowAsync(setPropertyCalls, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Test ExecuteInsertGetRowAsync.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
@@ -248,6 +263,29 @@ public class ExecuteInsertGetRowTests
         TestTable2 row = await context.TestTable2.ExecuteInsertGetRowAsync(builder => builder.SetProperty(e => e.TestField, otherValue), this._testContext.CancellationToken).ConfigureAwait(false);
 
         Assert.AreEqual(otherValue, row.TestField, "Unexpected field value after the failed insert");
+    }
+
+    /// <summary>
+    /// Test ExecuteInsertGetRowAsync with a database provider that is not relational.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Uses the EF Core in-memory provider, which is not relational.</remarks>
+    [TestMethod]
+    public async Task ExecuteInsertGetRowAsync_NonRelationalProvider_ThrowsInvalidOperationException()
+    {
+        // ARRANGE
+        DbContextOptions<PooledContext> options = new DbContextOptionsBuilder<PooledContext>()
+            .UseInMemoryDatabase(nameof(this.ExecuteInsertGetRowAsync_NonRelationalProvider_ThrowsInvalidOperationException))
+            .Options;
+
+        using PooledContext context = new(options);
+
+        Action<UpdateSettersBuilder<TestTable1>> setPropertyCalls = new(builder => builder.SetProperty(e => e.TestField, "Inserted TestValue"));
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => context.TestTable1.ExecuteInsertGetRowAsync(setPropertyCalls, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+
+        Assert.Contains("is not a relational provider", exception.Message, "Unexpected exception message");
     }
 
     /// <summary>

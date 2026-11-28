@@ -393,11 +393,11 @@ public class GetDelimitedIdentifierTests
     [DataRow("name, schema", DisplayName = "NonRelationalProvider GetDelimitedIdentifier(name, schema)")]
     [DataRow("builder, name", DisplayName = "NonRelationalProvider GetDelimitedIdentifier(builder, name)")]
     [DataRow("builder, name, schema", DisplayName = "NonRelationalProvider GetDelimitedIdentifier(builder, name, schema)")]
-    public void GetDelimitedIdentifier_NonRelationalProvider_ThrowsArgumentException(string overload)
+    public void GetDelimitedIdentifier_NonRelationalProvider_ThrowsInvalidOperationException(string overload)
     {
         // ARRANGE
         DbContextOptions options = new DbContextOptionsBuilder()
-            .UseInMemoryDatabase(nameof(this.GetDelimitedIdentifier_NonRelationalProvider_ThrowsArgumentException))
+            .UseInMemoryDatabase(nameof(this.GetDelimitedIdentifier_NonRelationalProvider_ThrowsInvalidOperationException))
             .Options;
 
         using DbContext context = new(options);
@@ -413,8 +413,8 @@ public class GetDelimitedIdentifierTests
         };
 
         // ACT / ASSERT
-        ArgumentException e = Assert.ThrowsExactly<ArgumentException>(action, "Unexpected exception");
-        Assert.AreEqual("database", e.ParamName, "Unexpected parameter name");
+        InvalidOperationException e = Assert.ThrowsExactly<InvalidOperationException>(action, "Unexpected exception");
+        Assert.Contains("is not a relational provider", e.Message, "Unexpected exception message");
     }
 
     #endregion GetDelimitedIdentifier tests

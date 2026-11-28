@@ -76,7 +76,6 @@ public static partial class ExecuteUpdateExtensions
     {
         ArgumentNullException.ThrowIfNull(source);
 
-        // Just a wrapper around ExecuteDeleteAsync for consistency.
         return source.ExecuteDeleteAsync(cancellationToken);
     }
 
@@ -93,7 +92,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>An <see cref="IList{TSource}"/> containing the deleted rows.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, or the query uses an operator that can't be used in a delete.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, or the query uses an operator that can't be used in a delete.</exception>
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     public static async Task<IList<TSource>> ExecuteDeleteGetRowsAsync<TSource>(this IQueryable<TSource> source, CancellationToken cancellationToken = default)
         where TSource : class
@@ -144,7 +143,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="setPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query is more than the table (e.g. it has a <c>Where</c> or <c>OrderBy</c>).</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query is more than the table (e.g. it has a <c>Where</c> or <c>OrderBy</c>).</exception>
     /// <remarks>
     /// For an entity type in a table-per-hierarchy inheritance hierarchy, the discriminator is set to the entity type's value, as <c>SaveChanges</c> does,
     /// unless <paramref name="setPropertyCalls"/> sets it.
@@ -185,7 +184,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>An instance of the <typeparamref name="TSource"/> containing the inserted row.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="setPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query is more than the table (e.g. it has a <c>Where</c> or <c>OrderBy</c>).</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query is more than the table (e.g. it has a <c>Where</c> or <c>OrderBy</c>).</exception>
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
     /// For an entity type in a table-per-hierarchy inheritance hierarchy, the discriminator is set to the entity type's value, as <c>SaveChanges</c> does,
@@ -257,7 +256,6 @@ public static partial class ExecuteUpdateExtensions
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(setPropertyCalls);
 
-        // Just a wrapper around ExecuteUpdateAsync for consistency.
         return source.ExecuteUpdateAsync(setPropertyCalls, cancellationToken);
     }
 
@@ -275,7 +273,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>An <see cref="IList{TSource}"/> containing the updated rows.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="setPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, or the query uses an operator that can't be used in an update.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, or the query uses an operator that can't be used in an update.</exception>
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     public static async Task<IList<TSource>> ExecuteUpdateGetRowsAsync<TSource>(this IQueryable<TSource> source, Action<UpdateSettersBuilder<TSource>> setPropertyCalls, CancellationToken cancellationToken = default)
         where TSource : class
@@ -330,7 +328,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>The number of rows updated / inserted in the database.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="updateSetPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
     /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server.</exception>
     /// <remarks>
     /// SQL Server supports MERGE which can be used to do an upsert but requires extra work to ensure the Update and Insert are run inside the same transaction.
@@ -402,7 +400,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>An <see cref="IList{TSource}"/> containing the updated / inserted rows.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="updateSetPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query uses an operator that can't be used in the update or (without its <c>Where</c>) the insert.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query uses an operator that can't be used in the update or (without its <c>Where</c>) the insert.</exception>
     /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server, the table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
     /// SQL Server supports MERGE which can be used to do an upsert but requires extra work to ensure the Update and Insert are run inside the same transaction.
@@ -424,8 +422,8 @@ public static partial class ExecuteUpdateExtensions
         DbContext context = source.GetDbContext();
 
         ThrowIfTableHintsPresent(source, context, nameof(ExecuteUpsertGetRowsAsync));
-        ThrowIfEntityTypeNotSupported(source, context, nameof(ExecuteUpsertGetRowsAsync));
         _ = GetExecuteUpdateState(context, nameof(ExecuteUpsertGetRowsAsync));
+        ThrowIfEntityTypeNotSupported(source, context, nameof(ExecuteUpsertGetRowsAsync));
 
         return await ExecuteInTransactionAsync(
             context,
@@ -657,10 +655,12 @@ public static partial class ExecuteUpdateExtensions
     /// <param name="context">The context.</param>
     /// <param name="methodName">The name of the calling method, used in the exception message.</param>
     /// <returns>The <see cref="ExecuteUpdateState"/>.</returns>
-    /// <exception cref="InvalidOperationException"><see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, or another ExecuteUpdate call is in progress on the DbContext.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, or another ExecuteUpdate call is in progress on the DbContext.</exception>
     [SuppressMessage("Usage", "EF1001:Internal EF Core API usage.", Justification = "We need to know if EF Core's default query generator factory is installed.")]
     private static ExecuteUpdateState GetExecuteUpdateState(DbContext context, string methodName)
     {
+        context.Database.ThrowIfNonRelationalDatabase();
+
         // The custom SQL is written by the custom query generator. The generator is installed by UseExecuteUpdateExtensions (and also by
         // UseTableHintExtensions) so check for the generator itself rather than the Use method. We check for the SqlServerQuerySqlGeneratorFactory
         // / SqliteQuerySqlGeneratorFactory by type rather than using "is" as most custom query generator factories use it.

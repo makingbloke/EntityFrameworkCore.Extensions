@@ -22,7 +22,8 @@ public static class DelimitedIdentifierExtensions
     /// <param name="name">The identifier to delimit.</param>
     /// <returns>The generated string.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/> or <paramref name="name"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The database provider is not relational, or <paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     public static string GetDelimitedIdentifier(this DatabaseFacade database, string name)
     {
         ArgumentNullException.ThrowIfNull(database);
@@ -40,7 +41,8 @@ public static class DelimitedIdentifierExtensions
     /// <param name="schema">The schema of the identifier.</param>
     /// <returns>The generated string.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/> or <paramref name="name"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The database provider is not relational, or <paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     public static string GetDelimitedIdentifier(this DatabaseFacade database, string name, string? schema)
     {
         ArgumentNullException.ThrowIfNull(database);
@@ -59,7 +61,8 @@ public static class DelimitedIdentifierExtensions
     /// <param name="builder">The <see cref="StringBuilder"/> to append the generated string to.</param>
     /// <param name="name">The identifier to delimit.</param>
     /// <exception cref="ArgumentNullException"><paramref name="database"/>, <paramref name="builder"/> or <paramref name="name"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The database provider is not relational, or <paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     public static void GetDelimitedIdentifier(this DatabaseFacade database, StringBuilder builder, string name)
     {
         ArgumentNullException.ThrowIfNull(database);
@@ -78,7 +81,8 @@ public static class DelimitedIdentifierExtensions
     /// <param name="name">The identifier to delimit.</param>
     /// <param name="schema">The schema of the identifier.</param>
     /// <exception cref="ArgumentNullException"><paramref name="database"/>, <paramref name="builder"/> or <paramref name="name"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The database provider is not relational, or <paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     public static void GetDelimitedIdentifier(this DatabaseFacade database, StringBuilder builder, string name, string? schema)
     {
         ArgumentNullException.ThrowIfNull(database);

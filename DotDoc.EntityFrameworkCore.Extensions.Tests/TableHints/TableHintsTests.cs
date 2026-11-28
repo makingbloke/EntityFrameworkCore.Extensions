@@ -256,6 +256,37 @@ public class TableHintsTests
     }
 
     /// <summary>
+    /// Test WithTableHints leaves the query unchanged on a database provider that is not relational (table hints are SQL Server only).
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Uses the EF Core in-memory provider, which is not relational.</remarks>
+    [TestMethod]
+    public async Task WithTableHints_NonRelationalProvider_LeavesQueryUnchanged()
+    {
+        // ARRANGE
+        DbContextOptions<PooledContext> options = new DbContextOptionsBuilder<PooledContext>()
+            .UseInMemoryDatabase(nameof(this.WithTableHints_NonRelationalProvider_LeavesQueryUnchanged))
+            .Options;
+
+        using PooledContext context = new(options);
+
+        context.TestTable1.Add(new TestTable1 { TestField = "TestValue" });
+        await context.SaveChangesAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        IQueryable<TestTable1> source = context.TestTable1.Where(e => e.TestField == "TestValue");
+        bool buildActionCalled = false;
+
+        // ACT
+        IQueryable<TestTable1> query = source.WithTableHints(_ => buildActionCalled = true);
+        int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ASSERT
+        Assert.AreSame(source, query, "The query has been changed");
+        Assert.IsFalse(buildActionCalled, "The build action has been called");
+        Assert.AreEqual(1, count, "Unexpected count");
+    }
+
+    /// <summary>
     /// Test queries using WithTableHints run on SQL Server.
     /// </summary>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>

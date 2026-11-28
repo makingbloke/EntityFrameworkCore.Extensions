@@ -3,6 +3,7 @@
 // See the License.txt file in the solution root for more information.
 
 using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
+using DotDoc.EntityFrameworkCore.Extensions.Utilities;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Execute;
@@ -86,10 +87,12 @@ public static class ExecuteExtensions
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
     /// <returns>The number of rows affected.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/> or <paramref name="sql"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     public static async Task<int> ExecuteNonQueryAsync(this DatabaseFacade database, FormattableString sql, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(sql);
+        database.ThrowIfNonRelationalDatabase();
 
         int count = await ExecuteMethods.ExecuteNonQueryAsync(database, sql.Format, sql.GetArguments(), cancellationToken).ConfigureAwait(false);
         return count;
@@ -105,11 +108,13 @@ public static class ExecuteExtensions
     /// <returns>The number of rows affected.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/>, <paramref name="sql"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="sql"/> is empty.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     public static async Task<int> ExecuteNonQueryAsync(this DatabaseFacade database, string sql, CancellationToken cancellationToken = default, params IEnumerable<object?> parameters)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentException.ThrowIfNullOrEmpty(sql);
         ArgumentNullException.ThrowIfNull(parameters);
+        database.ThrowIfNonRelationalDatabase();
 
         int count = await ExecuteMethods.ExecuteNonQueryAsync(database, sql, parameters, cancellationToken).ConfigureAwait(false);
         return count;
@@ -188,11 +193,13 @@ public static class ExecuteExtensions
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
     /// <returns>A <see cref="IList{TSource}"/> containing the results of the query.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/> or <paramref name="sql"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     public static async Task<IList<TSource>> ExecuteQueryAsync<TSource>(this DatabaseFacade database, FormattableString sql, CancellationToken cancellationToken = default)
         where TSource : class
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(sql);
+        database.ThrowIfNonRelationalDatabase();
 
         IList<TSource> results = await ExecuteMethods.ExecuteQueryAsync<TSource>(database, sql.Format, sql.GetArguments(), cancellationToken).ConfigureAwait(false);
         return results;
@@ -209,12 +216,14 @@ public static class ExecuteExtensions
     /// <returns>A <see cref="IList{TSource}"/> containing the results of the query.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/>, <paramref name="sql"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="sql"/> is empty.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     public static async Task<IList<TSource>> ExecuteQueryAsync<TSource>(this DatabaseFacade database, string sql, CancellationToken cancellationToken = default, params IEnumerable<object?> parameters)
         where TSource : class
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentException.ThrowIfNullOrEmpty(sql);
         ArgumentNullException.ThrowIfNull(parameters);
+        database.ThrowIfNonRelationalDatabase();
 
         IList<TSource> results = await ExecuteMethods.ExecuteQueryAsync<TSource>(database, sql, parameters, cancellationToken).ConfigureAwait(false);
         return results;
@@ -233,6 +242,7 @@ public static class ExecuteExtensions
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
     /// <returns>The result of the query, or the default value of <typeparamref name="T"/> if it returned a database NULL or no rows.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/> or <paramref name="sql"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     /// <exception cref="InvalidCastException">The result can't be converted to <typeparamref name="T"/>.</exception>
     /// <exception cref="FormatException">The result is text that isn't in a format <typeparamref name="T"/> can be read from.</exception>
     /// <remarks>
@@ -244,6 +254,7 @@ public static class ExecuteExtensions
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(sql);
+        database.ThrowIfNonRelationalDatabase();
 
         T result = (await ExecuteMethods.ExecuteScalarAsync<T>(database, sql.Format, sql.GetArguments(), cancellationToken).ConfigureAwait(false))!;
         return result;
@@ -260,6 +271,7 @@ public static class ExecuteExtensions
     /// <returns>The result of the query, or the default value of <typeparamref name="T"/> if it returned a database NULL or no rows.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/>, <paramref name="sql"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="sql"/> is empty.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational.</exception>
     /// <exception cref="InvalidCastException">The result can't be converted to <typeparamref name="T"/>.</exception>
     /// <exception cref="FormatException">The result is text that isn't in a format <typeparamref name="T"/> can be read from.</exception>
     /// <remarks>
@@ -272,6 +284,7 @@ public static class ExecuteExtensions
         ArgumentNullException.ThrowIfNull(database);
         ArgumentException.ThrowIfNullOrEmpty(sql);
         ArgumentNullException.ThrowIfNull(parameters);
+        database.ThrowIfNonRelationalDatabase();
 
         T result = await ExecuteMethods.ExecuteScalarAsync<T>(database, sql, parameters, cancellationToken).ConfigureAwait(false);
         return result;

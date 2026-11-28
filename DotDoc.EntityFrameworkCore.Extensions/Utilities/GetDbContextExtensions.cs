@@ -34,13 +34,6 @@ public static class GetDbContextExtensions
     private static readonly FieldInfo ContextFactoryField = typeof(QueryCompiler)
         .GetField("_queryContextFactory", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
-    /// <summary>
-    /// EF Core - Internal Query Context Factory Dependencies.
-    /// Used by GetDbContext(this IQueryable source) to get the internal DbContext value.
-    /// </summary>
-    private static readonly PropertyInfo DependenciesProperty = typeof(RelationalQueryContextFactory)
-        .GetProperty("Dependencies", BindingFlags.NonPublic | BindingFlags.Instance)!;
-
     #endregion private fields
 
     #region public methods
@@ -76,10 +69,9 @@ public static class GetDbContextExtensions
         }
 
         QueryCompiler queryCompiler = (QueryCompiler)QueryCompilerField.GetValue(source.Provider)!;
-        RelationalQueryContextFactory contextFactory = (RelationalQueryContextFactory)ContextFactoryField.GetValue(queryCompiler)!;
-        QueryContextDependencies dependencies = (QueryContextDependencies)DependenciesProperty.GetValue(contextFactory)!;
+        IQueryContextFactory contextFactory = (IQueryContextFactory)ContextFactoryField.GetValue(queryCompiler)!;
 
-        DbContext context = dependencies.CurrentContext.Context;
+        DbContext context = contextFactory.Create().Context;
         return context;
     }
 

@@ -108,18 +108,18 @@ public class DoesDatabaseExistTests
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>Uses the EF Core in-memory provider, which is not relational. No database is opened.</remarks>
     [TestMethod]
-    public async Task DoesDatabaseExistAsync_NonRelationalProvider_ThrowsArgumentException()
+    public async Task DoesDatabaseExistAsync_NonRelationalProvider_ThrowsInvalidOperationException()
     {
         // ARRANGE
         DbContextOptions options = new DbContextOptionsBuilder()
-            .UseInMemoryDatabase(nameof(this.DoesDatabaseExistAsync_NonRelationalProvider_ThrowsArgumentException))
+            .UseInMemoryDatabase(nameof(this.DoesDatabaseExistAsync_NonRelationalProvider_ThrowsInvalidOperationException))
             .Options;
 
         using DbContext context = new(options);
 
         // ACT / ASSERT
-        ArgumentException e = await Assert.ThrowsExactlyAsync<ArgumentException>(() => context.Database.DoesDatabaseExistAsync(this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
-        Assert.AreEqual("database", e.ParamName, "Unexpected parameter name");
+        InvalidOperationException e = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => context.Database.DoesDatabaseExistAsync(this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        Assert.Contains("is not a relational provider", e.Message, "Unexpected exception message");
     }
 
     #endregion DoesDatabaseExistAsync tests

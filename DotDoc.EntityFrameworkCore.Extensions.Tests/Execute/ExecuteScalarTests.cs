@@ -106,6 +106,38 @@ public class ExecuteScalarTests
     }
 
     /// <summary>
+    /// Test ExecuteScalarAsync with a database provider that is not relational.
+    /// </summary>
+    /// <param name="overload">The overload to call.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Uses the EF Core in-memory provider, which is not relational. No database is opened.</remarks>
+    [TestMethod]
+    [DataRow("FormattableString", DisplayName = "NonRelationalProvider FormattableString")]
+    [DataRow("string", DisplayName = "NonRelationalProvider string")]
+    public async Task ExecuteScalarAsync_NonRelationalProvider_ThrowsInvalidOperationException(string overload)
+    {
+        // ARRANGE
+        DbContextOptions options = new DbContextOptionsBuilder()
+            .UseInMemoryDatabase(nameof(this.ExecuteScalarAsync_NonRelationalProvider_ThrowsInvalidOperationException))
+            .Options;
+
+        using DbContext context = new(options);
+        int value = 1;
+        FormattableString formattableSql = $"SELECT {value}";
+
+        Func<Task> action = overload switch
+        {
+            "FormattableString" => () => context.Database.ExecuteScalarAsync<int>(formattableSql, this._testContext.CancellationToken),
+            "string" => () => context.Database.ExecuteScalarAsync<int>("SELECT 1", this._testContext.CancellationToken),
+            _ => throw new ArgumentException($"Unknown overload {overload}", nameof(overload))
+        };
+
+        // ACT / ASSERT
+        InvalidOperationException e = await Assert.ThrowsExactlyAsync<InvalidOperationException>(action, "Unexpected exception").ConfigureAwait(false);
+        Assert.Contains("is not a relational provider", e.Message, "Unexpected exception message");
+    }
+
+    /// <summary>
     /// Test ExecuteScalarAsync with FormattableString Sql parameter.
     /// </summary>
     /// <param name="databaseType">Database type.</param>

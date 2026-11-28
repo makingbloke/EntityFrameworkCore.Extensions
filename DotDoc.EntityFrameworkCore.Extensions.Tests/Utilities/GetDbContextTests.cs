@@ -142,5 +142,30 @@ public class GetDbContextTests
         Assert.AreSame(context, result, "Invalid context object");
     }
 
+    /// <summary>
+    /// Test GetDbContext with a database provider that is not relational.
+    /// </summary>
+    /// <remarks>Uses the EF Core in-memory provider, which is not relational.</remarks>
+    [TestMethod]
+    public void GetDbContext_NonRelationalProvider_ReturnsContext()
+    {
+        // ARRANGE
+        DbContextOptions<PooledContext> options = new DbContextOptionsBuilder<PooledContext>()
+            .UseInMemoryDatabase(nameof(this.GetDbContext_NonRelationalProvider_ReturnsContext))
+            .Options;
+
+        using PooledContext context = new(options);
+
+        // ACT
+        DbContext databaseResult = context.Database.GetDbContext();
+        DbContext dbSetResult = context.TestTable1.GetDbContext();
+        DbContext queryableResult = context.TestTable1.Where(e => e.TestField == "test").GetDbContext();
+
+        // ASSERT
+        Assert.AreSame(context, databaseResult, "Invalid context object (DatabaseFacade)");
+        Assert.AreSame(context, dbSetResult, "Invalid context object (DbSet)");
+        Assert.AreSame(context, queryableResult, "Invalid context object (Queryable)");
+    }
+
     #endregion GetDbContext tests
 }
