@@ -18,16 +18,10 @@ Checked and found fine, so these don't need looking at again:
 
 #### Bugs
 
-16. **On SQL Server, `ExecutePagedQueryAsync` rejects `WITH XMLNAMESPACES (...) SELECT ...`** (low, reproduced).
-    * **Why:** `SkipCommonTableExpressions` (`SqlDialect.cs:380-431`) expects `name [(columns)] AS (`, and `XMLNAMESPACES` has no `AS`, so a valid SELECT throws "Only SELECT queries can be paged".
-    * **Fix:** skip `XMLNAMESPACES (...)` (and a following comma) on SQL Server, or document that it isn't supported.
 17. **With `UseSqliteNoCaseReplacement`, `Trim` / `TrimStart` / `TrimEnd` with a `char` variable runs in .NET, case sensitively** (low, reproduced).
     * **Why:** `SqliteNoCaseTranslator.cs:403-413` only accepts constant characters, so a variable falls back to EF Core, which trims on the client in a projection (and can't translate it in a `Where`).
     * **Example:** `e.Name.TrimStart('b')` gives "ody ÉCOLE" (in SQL, ignoring case); with `char ch = 'b'`, `e.Name.TrimStart(ch)` gives "Body ÉCOLE".
     * **Fix:** pass a single `char` parameter to `nocase_ltrim` etc. (Microsoft.Data.Sqlite binds `char` as text), or document it.
-18. **On SQL Server, the INSERT column list uses alias qualified names** (low, not run).
-    * **Why:** `SqlServerCustomQueryGenerator.cs:292` visits the column, giving `INSERT INTO [Counter] ([c].[Key], [c].[Value])`, where `[c]` doesn't exist in an INSERT. SQL Server appears to ignore the prefix (the SQL Server insert tests should show whether it does), but it relies on undocumented parsing. The SQLite generator writes bare names.
-    * **Fix:** write `DelimitIdentifier(setter.Column.Name)`, as the SQLite generator does.
 
 #### Documentation
 

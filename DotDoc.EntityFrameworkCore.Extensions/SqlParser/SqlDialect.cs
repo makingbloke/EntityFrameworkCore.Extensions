@@ -16,7 +16,7 @@ namespace DotDoc.EntityFrameworkCore.Extensions.SqlParser;
 /// </para>
 /// <para>
 /// To support a new database, derive a class from this one, override the members that differ (quotes, comments, trailing
-/// clauses and how a query is paged) and add it to <see cref="For(string?)"/>.
+/// clauses, any clause allowed before the common table expressions and how a query is paged) and add it to <see cref="For(string?)"/>.
 /// </para>
 /// </remarks>
 internal abstract class SqlDialect
@@ -177,7 +177,7 @@ internal abstract class SqlDialect
             }
         }
 
-        int queryIndex = FindQueryStart(tokens, first, last);
+        int queryIndex = this.FindQueryStart(tokens, first, last);
 
         // The outer ORDER BY is the last ORDER BY at the top level - ORDER BYs in subqueries, window functions etc. are inside brackets.
         int orderByIndex = -1;
@@ -295,6 +295,19 @@ internal abstract class SqlDialect
     }
 
     /// <summary>
+    /// Check if the token after a WITH starts a clause, a word followed by brackets, that this database allows before the common table
+    /// expressions (e.g. SQL Server's XMLNAMESPACES (...)).
+    /// </summary>
+    /// <param name="tokens">The tokens.</param>
+    /// <param name="index">The index of the token after the WITH.</param>
+    /// <param name="last">The index of the last token in the statement.</param>
+    /// <returns><see langword="true"/> if it starts such a clause, otherwise <see langword="false"/>.</returns>
+    protected virtual bool IsWithPrefixClause(IReadOnlyList<SqlToken> tokens, int index, int last)
+    {
+        return false;
+    }
+
+    /// <summary>
     /// Check if a character can start an unquoted word (keyword, identifier or variable).
     /// </summary>
     /// <param name="c">The character.</param>
@@ -338,96 +351,6 @@ internal abstract class SqlDialect
     private static string TokenTextAt(IReadOnlyList<SqlToken> tokens, int index)
     {
         return index < tokens.Count ? tokens[index].Text : string.Empty;
-    }
-
-    /// <summary>
-    /// Find the first token of the main query, skipping any WITH clause (common table expressions).
-    /// </summary>
-    /// <param name="tokens">The tokens.</param>
-    /// <param name="first">The index of the first token in the statement.</param>
-    /// <param name="last">The index of the last token in the statement.</param>
-    /// <returns>The index of the first token of the main query.</returns>
-    /// <exception cref="NotSupportedException">The statement is not a SELECT query.</exception>
-    private static int FindQueryStart(IReadOnlyList<SqlToken> tokens, int first, int last)
-    {
-        if (tokens[first].IsWord("SELECT") || tokens[first].Type == SqlTokenType.OpenBracket)
-        {
-            return first;
-        }
-
-        if (tokens[first].IsWord("WITH"))
-        {
-            int queryIndex = SkipCommonTableExpressions(tokens, first, last);
-
-            if (IsWordAt(tokens, queryIndex, last, "SELECT"))
-            {
-                return queryIndex;
-            }
-        }
-
-        throw new NotSupportedException("Only SELECT queries can be paged.");
-    }
-
-    /// <summary>
-    /// Skip the common table expressions after a WITH: <c>WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED] (query) [, ...]</c>.
-    /// The syntax is checked, rather than taking the first top level SELECT as the main query, so that any other statement after the
-    /// common table expressions (e.g. WITH ... INSERT INTO T SELECT ...) is rejected rather than paged, which would run it twice.
-    /// </summary>
-    /// <param name="tokens">The tokens.</param>
-    /// <param name="withIndex">The index of the WITH.</param>
-    /// <param name="last">The index of the last token in the statement.</param>
-    /// <returns>The index of the token after the last common table expression, or -1 if the WITH clause doesn't follow the syntax.</returns>
-    private static int SkipCommonTableExpressions(IReadOnlyList<SqlToken> tokens, int withIndex, int last)
-    {
-        int i = IsWordAt(tokens, withIndex + 1, last, "RECURSIVE") ? withIndex + 2 : withIndex + 1;
-
-        while (true)
-        {
-            // The name, then an optional column list.
-            if (i > last || tokens[i].Type is not (SqlTokenType.Word or SqlTokenType.QuotedIdentifier))
-            {
-                return -1;
-            }
-
-            i++;
-
-            if (i <= last && tokens[i].Type == SqlTokenType.OpenBracket)
-            {
-                i = FindCloseBracket(tokens, i) + 1;
-            }
-
-            // AS, an optional [NOT] MATERIALIZED, then the query in brackets.
-            if (!IsWordAt(tokens, i, last, "AS"))
-            {
-                return -1;
-            }
-
-            i++;
-
-            if (IsWordAt(tokens, i, last, "NOT") && IsWordAt(tokens, i + 1, last, "MATERIALIZED"))
-            {
-                i += 2;
-            }
-            else if (IsWordAt(tokens, i, last, "MATERIALIZED"))
-            {
-                i++;
-            }
-
-            if (i > last || tokens[i].Type != SqlTokenType.OpenBracket)
-            {
-                return -1;
-            }
-
-            i = FindCloseBracket(tokens, i) + 1;
-
-            // A comma means another common table expression follows.
-            if (i > last || tokens[i].Type != SqlTokenType.Symbol || tokens[i].Text != ",")
-            {
-                return i;
-            }
-
-            i++;
-        }
     }
 
     /// <summary>
@@ -523,6 +446,115 @@ internal abstract class SqlDialect
     {
         int end = sql.IndexOf('\n', start);
         return end < 0 ? sql.Length : end + 1;
+    }
+
+    /// <summary>
+    /// Find the first token of the main query, skipping any WITH clause (common table expressions, and on SQL Server XMLNAMESPACES).
+    /// </summary>
+    /// <param name="tokens">The tokens.</param>
+    /// <param name="first">The index of the first token in the statement.</param>
+    /// <param name="last">The index of the last token in the statement.</param>
+    /// <returns>The index of the first token of the main query.</returns>
+    /// <exception cref="NotSupportedException">The statement is not a SELECT query.</exception>
+    private int FindQueryStart(IReadOnlyList<SqlToken> tokens, int first, int last)
+    {
+        if (tokens[first].IsWord("SELECT") || tokens[first].Type == SqlTokenType.OpenBracket)
+        {
+            return first;
+        }
+
+        if (tokens[first].IsWord("WITH"))
+        {
+            int queryIndex = this.SkipCommonTableExpressions(tokens, first, last);
+
+            if (IsWordAt(tokens, queryIndex, last, "SELECT"))
+            {
+                return queryIndex;
+            }
+        }
+
+        throw new NotSupportedException("Only SELECT queries can be paged.");
+    }
+
+    /// <summary>
+    /// Skip the common table expressions after a WITH: <c>WITH [RECURSIVE] name [(columns)] AS [[NOT] MATERIALIZED] (query) [, ...]</c>,
+    /// and any clause the database allows before them (<see cref="IsWithPrefixClause"/>, e.g. SQL Server's
+    /// <c>WITH XMLNAMESPACES (...) [, name [(columns)] AS (query) ...]</c>).
+    /// The syntax is checked, rather than taking the first top level SELECT as the main query, so that any other statement after the
+    /// common table expressions (e.g. WITH ... INSERT INTO T SELECT ...) is rejected rather than paged, which would run it twice.
+    /// </summary>
+    /// <param name="tokens">The tokens.</param>
+    /// <param name="withIndex">The index of the WITH.</param>
+    /// <param name="last">The index of the last token in the statement.</param>
+    /// <returns>The index of the token after the last common table expression, or -1 if the WITH clause doesn't follow the syntax.</returns>
+    private int SkipCommonTableExpressions(IReadOnlyList<SqlToken> tokens, int withIndex, int last)
+    {
+        int i = withIndex + 1;
+
+        if (this.IsWithPrefixClause(tokens, i, last))
+        {
+            // Skip the clause and its brackets. A comma means common table expressions follow, otherwise the main query does.
+            i = FindCloseBracket(tokens, i + 1) + 1;
+
+            if (i > last || tokens[i].Type != SqlTokenType.Symbol || tokens[i].Text != ",")
+            {
+                return i;
+            }
+
+            i++;
+        }
+        else if (IsWordAt(tokens, i, last, "RECURSIVE"))
+        {
+            i++;
+        }
+
+        while (true)
+        {
+            // The name, then an optional column list.
+            if (i > last || tokens[i].Type is not (SqlTokenType.Word or SqlTokenType.QuotedIdentifier))
+            {
+                return -1;
+            }
+
+            i++;
+
+            if (i <= last && tokens[i].Type == SqlTokenType.OpenBracket)
+            {
+                i = FindCloseBracket(tokens, i) + 1;
+            }
+
+            // AS, an optional [NOT] MATERIALIZED, then the query in brackets.
+            if (!IsWordAt(tokens, i, last, "AS"))
+            {
+                return -1;
+            }
+
+            i++;
+
+            if (IsWordAt(tokens, i, last, "NOT") && IsWordAt(tokens, i + 1, last, "MATERIALIZED"))
+            {
+                i += 2;
+            }
+            else if (IsWordAt(tokens, i, last, "MATERIALIZED"))
+            {
+                i++;
+            }
+
+            if (i > last || tokens[i].Type != SqlTokenType.OpenBracket)
+            {
+                return -1;
+            }
+
+            i = FindCloseBracket(tokens, i) + 1;
+
+            // A comma means another common table expression follows.
+            if (i > last || tokens[i].Type != SqlTokenType.Symbol || tokens[i].Text != ",")
+            {
+                return i;
+            }
+
+            i++;
+        }
     }
 
     /// <summary>

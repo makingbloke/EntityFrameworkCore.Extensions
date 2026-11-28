@@ -139,6 +139,18 @@ internal sealed class SqlServerDialect : SqlDialect
         return SqlTrailingClause.None;
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// SQL Server's <c>WITH XMLNAMESPACES (...)</c> declares XML namespaces for the statement. SQL Server always reads <c>WITH XMLNAMESPACES (</c>
+    /// as this clause, never as a common table expression called XMLNAMESPACES.
+    /// </remarks>
+    protected override bool IsWithPrefixClause(IReadOnlyList<SqlToken> tokens, int index, int last)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+
+        return index < last && tokens[index].IsWord("XMLNAMESPACES") && tokens[index + 1].Type == SqlTokenType.OpenBracket;
+    }
+
     #endregion protected methods
 
     #region private methods

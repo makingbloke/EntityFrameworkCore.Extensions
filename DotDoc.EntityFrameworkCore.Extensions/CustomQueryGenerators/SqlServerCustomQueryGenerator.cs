@@ -304,7 +304,7 @@ internal sealed class SqlServerCustomQueryGenerator : SqlServerQuerySqlGenerator
                     this.Sql.AppendLine(",");
                 }
 
-                this.Visit(setter.Column);
+                this.Sql.Append(this.Dependencies.SqlGenerationHelper.DelimitIdentifier(setter.Column.Name));
             }
 
             this.Sql.AppendLine();
