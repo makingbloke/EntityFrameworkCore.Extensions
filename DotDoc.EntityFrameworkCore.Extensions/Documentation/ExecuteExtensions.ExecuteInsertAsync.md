@@ -62,6 +62,9 @@ The identity value \(SQL Server\) or rowid \(SQLite\) of the new row, or the def
 [System\.ArgumentException](https://learn.microsoft.com/en-us/dotnet/api/system.argumentexception 'System\.ArgumentException')  
 The SQL is empty, doesn't contain a statement, or has an unclosed quote, comment or bracket\.
 
+[System\.InvalidCastException](https://learn.microsoft.com/en-us/dotnet/api/system.invalidcastexception 'System\.InvalidCastException')  
+The identity value or rowid can't be converted to [T](ExecuteExtensions#DotDoc.EntityFrameworkCore.Extensions.Execute.ExecuteExtensions.ExecuteInsertAsync_T_(thisMicrosoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,string,System.Threading.CancellationToken,System.Collections.Generic.IEnumerable_object_).T 'DotDoc\.EntityFrameworkCore\.Extensions\.Execute\.ExecuteExtensions\.ExecuteInsertAsync\<T\>\(this Microsoft\.EntityFrameworkCore\.Infrastructure\.DatabaseFacade, string, System\.Threading\.CancellationToken, System\.Collections\.Generic\.IEnumerable\<object\>\)\.T')\.
+
 [UnsupportedDatabaseTypeException](UnsupportedDatabaseTypeException 'DotDoc\.EntityFrameworkCore\.Extensions\.DatabaseType\.UnsupportedDatabaseTypeException')  
 The database provider is not SQLite or SQL Server\.
 
@@ -121,6 +124,9 @@ The identity value \(SQL Server\) or rowid \(SQLite\) of the new row, or the def
 
 [System\.ArgumentException](https://learn.microsoft.com/en-us/dotnet/api/system.argumentexception 'System\.ArgumentException')  
 The SQL doesn't contain a statement, or has an unclosed quote, comment or bracket\.
+
+[System\.InvalidCastException](https://learn.microsoft.com/en-us/dotnet/api/system.invalidcastexception 'System\.InvalidCastException')  
+The identity value or rowid can't be converted to [T](ExecuteExtensions#DotDoc.EntityFrameworkCore.Extensions.Execute.ExecuteExtensions.ExecuteInsertAsync_T_(thisMicrosoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.FormattableString,System.Threading.CancellationToken).T 'DotDoc\.EntityFrameworkCore\.Extensions\.Execute\.ExecuteExtensions\.ExecuteInsertAsync\<T\>\(this Microsoft\.EntityFrameworkCore\.Infrastructure\.DatabaseFacade, System\.FormattableString, System\.Threading\.CancellationToken\)\.T')\.
 
 [UnsupportedDatabaseTypeException](UnsupportedDatabaseTypeException 'DotDoc\.EntityFrameworkCore\.Extensions\.DatabaseType\.UnsupportedDatabaseTypeException')  
 The database provider is not SQLite or SQL Server\.

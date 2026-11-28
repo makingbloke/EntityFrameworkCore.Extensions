@@ -1,7 +1,7 @@
 ﻿# EntityFrameworkCore.Extensions
 
 Copyright ©2021-2026 Mike King.  
-Licensed using the MIT licence. See the License.txt file in the solution root for more information.  
+Licensed using the MIT licence. See the [License.txt](https://github.com/makingbloke/EntityFrameworkCore.Extensions/blob/master/License.txt) file for more information.  
 
 UUIDNext by Matthieu Mourisson.  
 Licensed using the BSD Zero Clause.  
@@ -20,11 +20,11 @@ The library and tests use .Net 11.0 and Entity Framework Core v11.
 
 * SQLite and SQL Server are the only databases currently supported.
 
-### FreeTextSearch Extensions Example
+## FreeTextSearch Extensions Example
 
 This provides methods for database independent free text searching (meaning the same LINQ statements can be used to query free text tables in either SQL Server or SQLite).  
 
-#### Pre-Requisites
+### Pre-Requisites
 
 * Call `UseFreeTextSearchExtensions()` when configuring the context (e.g. `optionsBuilder.UseFreeTextSearchExtensions()` in `OnConfiguring`).  
 
@@ -57,7 +57,7 @@ if (this.DatabaseType == DatabaseTypes.Sqlite)
 }
 ```
 
-(For an example of creating a full text catalogue/index and FTS tables see the `CreateDatabaseAsync` method in DatabaseUtils.cs).  
+(For an example of creating a full text catalogue and index in SQL Server, see `HasFullTextCatalog` and `HasFullTextIndex` in `OnModelCreating` in [Context.cs](https://github.com/makingbloke/EntityFrameworkCore.Extensions/blob/master/DotDoc.EntityFrameworkCore.Extensions.Tests/Data/Context.cs). For an example of creating the FTS tables in SQLite, see the `SqliteInitialiseFreeTextAsync` method in [DatabaseUtils.cs](https://github.com/makingbloke/EntityFrameworkCore.Extensions/blob/master/DotDoc.EntityFrameworkCore.Extensions.Tests/Data/DatabaseUtils.cs).)  
 
 **Using the FreeTextSearch methods**  
 
@@ -94,7 +94,7 @@ LanguageTerm is a value used by SQL Server to specify the language for the searc
 
 * In SQLite the FreeTextSearch extensions use the library's own query generator (as the ExecuteUpdate extensions do, and on SQL Server the table hints), so they can't be used alongside another extension library that replaces EF Core's query generator.  
 
-### IsUniqueConstraintException Example
+## IsUniqueConstraintException Example
 
 **Note:** In version 7.0.0.0 `IsUniqueConstraintException` has replaced `UseUniqueConstraintInterceptor()` (the unique constraint interceptor), `UniqueConstraintException`, `UniqueConstraintDetails` and `GetUniqueConstraintDetailsAsync`, which have been removed. The table and field names they returned were not reliable, so callers that used them should catch the `DbUpdateException` and use `IsUniqueConstraintException` instead.  
 
@@ -140,11 +140,11 @@ catch (DbUpdateException ex) when (ex.IsUniqueConstraintException())
 
 If you started a transaction yourself, roll it back before running these queries (on SQL Server a unique constraint error can leave the transaction unusable, e.g. when `XACT_ABORT` is on). `SaveChanges` rolls back its own transaction when it fails.  
 
-### SQLite NoCase Replacement
+## SQLite NoCase Replacement
 
 `UseSqliteNoCaseReplacement()` replaces SQLite's `NOCASE` collation and its `lower` and `upper` functions with Unicode versions (SQLite's own only handle ASCII letters). They are case insensitive but accent sensitive, matching the SQL Server `Latin1_General_100_CI_AS_SC_UTF8` collation set by `UseCaseInsensitiveCollation()`.
 
-#### Connection Pooling
+### Connection Pooling
 
 Microsoft.Data.Sqlite pools connections by default, with one pool per connection string. Once any connection using a connection string has called `UseSqliteNoCaseReplacement()`, **every** later connection with that connection string must call it too: every `DbContext`, any `SqliteConnection` opened directly, and design-time tools such as `dotnet ef`.
 

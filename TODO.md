@@ -21,26 +21,9 @@ Checked and found fine, so these don't need looking at again:
 
 #### Documentation
 
-19. **The ChangeLog understates the `UseExecuteUpdateExtensions()` check** (medium, read).
-    * **Why:** ChangeLog.md:7 says "the `ExecuteUpdate` extension methods" check, but `ExecuteDeleteGetCountAsync` / `ExecuteUpdateGetCountAsync` don't, and it doesn't say that without the call, `ExecuteInsertAsync` used to update every row in the table instead of inserting one.
-    * **Fix:** "** Breaking Change ** `ExecuteDeleteGetRowsAsync`, `ExecuteInsertAsync`, `ExecuteInsertGetRowAsync`, `ExecuteUpdateGetRowsAsync` and the `ExecuteUpsert` methods now throw an `InvalidOperationException` if `UseExecuteUpdateExtensions()` hasn't been called. Previously `ExecuteInsertAsync` updated every row in the table instead of inserting one."
 20. **The ReadMe has no 7.0.0.0 upgrade notice for the biggest breaking changes** (medium, read).
     * **Why:** the only 7.0.0.0 notice is for `IsUniqueConstraintException`. Callers will also hit: the `WithTableHints` signature change (every call stops compiling); `UseCaseInsensitiveCollation` now needing SQL Server 2019 and giving collation conflicts on existing databases; `REINDEX NOCASE` on SQLite; and the `CaseInsensitivity` namespace move.
     * **Fix:** a short "Upgrading to 7.0.0.0" section, one line each, pointing to the ChangeLog.
-21. **The ReadMe points to a method that no longer exists** (low-medium, read).
-    * **Why:** ReadMe.md:60 says to see `CreateDatabaseAsync` in DatabaseUtils.cs. The SQL Server catalogue and index are set up in `Context.OnModelCreating` (`HasFullTextCatalog` / `HasFullTextIndex`) and the SQLite FTS tables in `DatabaseUtils.SqliteInitialiseFreeTextAsync`. The ReadMe also ships in the NuGet package, where relative references like this (and "License.txt in the solution root") don't work.
-    * **Fix:** name the right places, ideally as GitHub links.
-22. **ChangeLog wording** (low, read).
-    * **Line 63:** names `UseCustomQueryGenerator()`, which is internal; callers saw the change through `UseExecuteUpdateExtensions()`, `UseFreeTextSearchExtensions()` and `UseMatchExtensions()`.
-    * **Lines 68 and 81:** describe the implementation (line 68's "Why" bullet; line 81's "A query without an `ORDER BY` is now wrapped in a derived table...").
-    * **Lines 65 and 89 overlap:** both cover `ExecuteInsertAsync` with a `Take`, and line 89's "Previously the message said..." doesn't fit SQL Server, where line 65 says it previously ran as `INSERT TOP (n)`. Merge them.
-    * **Typos:** line 5 "where, an exception" (no comma); line 22 "SQLite error messages are always in English but, for SQL Server" should be "...in English, but for SQL Server".
-23. **Doc comments** (low, read).
-    * **The upsert remarks** (`ExecuteUpdateExtensions.cs:342-352` and 414-424) explain why MERGE / ON CONFLICT weren't used, which belongs in a `//` comment (CLAUDE.md already calls it "the code comment").
-    * **The raw SQL `ExecuteInsertAsync`** overloads don't document the `InvalidCastException` / `FormatException` that `ExecuteScalarAsync` documents, though they go through the same conversion.
-24. **CLAUDE.md and ReadMe tidy-ups** (low, read).
-    * CLAUDE.md's `Utilities/` list leaves out the internal `RelationalDatabaseExtensions` (`ThrowIfNonRelationalDatabase`).
-    * The ReadMe's FreeTextSearch, IsUniqueConstraintException and SQLite NoCase sections are `###` headings, so they sit under `## Limitations`.
 
 #### Tests
 

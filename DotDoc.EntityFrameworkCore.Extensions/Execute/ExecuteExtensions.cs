@@ -25,6 +25,7 @@ public static class ExecuteExtensions
     /// <returns>The identity value (SQL Server) or rowid (SQLite) of the new row, or the default value of <typeparamref name="T"/> if no row was inserted (e.g. an <c>INSERT OR IGNORE</c> that hit a duplicate).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/> or <paramref name="sql"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The SQL doesn't contain a statement, or has an unclosed quote, comment or bracket.</exception>
+    /// <exception cref="InvalidCastException">The identity value or rowid can't be converted to <typeparamref name="T"/>.</exception>
     /// <exception cref="UnsupportedDatabaseTypeException">The database provider is not SQLite or SQL Server.</exception>
     /// <remarks>
     /// Only an identity column (SQL Server) or the rowid (SQLite, which is the value of an INTEGER PRIMARY KEY column) can be returned, not
@@ -55,6 +56,7 @@ public static class ExecuteExtensions
     /// <returns>The identity value (SQL Server) or rowid (SQLite) of the new row, or the default value of <typeparamref name="T"/> if no row was inserted (e.g. an <c>INSERT OR IGNORE</c> that hit a duplicate).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="database"/>, <paramref name="sql"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The SQL is empty, doesn't contain a statement, or has an unclosed quote, comment or bracket.</exception>
+    /// <exception cref="InvalidCastException">The identity value or rowid can't be converted to <typeparamref name="T"/>.</exception>
     /// <exception cref="UnsupportedDatabaseTypeException">The database provider is not SQLite or SQL Server.</exception>
     /// <remarks>
     /// Only an identity column (SQL Server) or the rowid (SQLite, which is the value of an INTEGER PRIMARY KEY column) can be returned, not

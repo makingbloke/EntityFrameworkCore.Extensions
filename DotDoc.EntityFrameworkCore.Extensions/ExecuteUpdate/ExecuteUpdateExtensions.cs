@@ -331,12 +331,8 @@ public static partial class ExecuteUpdateExtensions
     /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
     /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server.</exception>
     /// <remarks>
-    /// SQL Server supports MERGE which can be used to do an upsert but requires extra work to ensure the Update and Insert are run inside the same transaction.
-    /// SQLite does not support MERGE but has an INSERT ... ON CONFLICT DO UPDATE syntax. The problem with this is that it requires the set property
-    /// calls to update a value with a unique constraint of some kind to determine if the row exists and any values not set in the update are reset to their
-    /// default values. We also want to be able to optionally specify a different set of properties to update and insert for cases where primary keys are
-    /// generated manually. So the simplest approach is to enlist in an existing transaction, or create one, then execute the update first and if no rows are
-    /// updated then execute the insert. On SQL Server the update uses table hints (HoldLock, UpdLock) to lock the rows matching the query's Where clause (including
+    /// The upsert enlists in an existing transaction, or creates one, then executes the update first and if no rows are updated then executes the insert.
+    /// On SQL Server the update uses table hints (HoldLock, UpdLock) to lock the rows matching the query's Where clause (including
     /// the range where a missing row would go) until the transaction ends, so a second upsert for the same row waits instead of also inserting. This means that
     /// table hints in the IQueryable are not supported for upsert on SQL Server, and the columns in the query's Where clause should be indexed, otherwise a larger
     /// range (possibly the whole table) is locked for the duration of the transaction.
@@ -352,6 +348,12 @@ public static partial class ExecuteUpdateExtensions
         ThrowIfTableHintsPresent(source, context, nameof(ExecuteUpsertGetCountAsync));
         _ = GetExecuteUpdateState(context, nameof(ExecuteUpsertGetCountAsync));
 
+        // SQL Server supports MERGE which can be used to do an upsert but requires extra work to ensure the Update and Insert are run inside the same
+        // transaction. SQLite does not support MERGE but has an INSERT ... ON CONFLICT DO UPDATE syntax. The problem with this is that it requires the
+        // set property calls to update a value with a unique constraint of some kind to determine if the row exists and any values not set in the update
+        // are reset to their default values. We also want to be able to optionally specify a different set of properties to update and insert for cases
+        // where primary keys are generated manually. So the simplest approach is to run the update first and if no rows are updated then run the insert,
+        // in one transaction. ExecuteUpsertGetRowsAsync works the same way.
         return await ExecuteInTransactionAsync(
             context,
             async cancellationToken =>
@@ -403,12 +405,8 @@ public static partial class ExecuteUpdateExtensions
     /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query uses an operator that can't be used in the update or (without its <c>Where</c>) the insert.</exception>
     /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server, the table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
-    /// SQL Server supports MERGE which can be used to do an upsert but requires extra work to ensure the Update and Insert are run inside the same transaction.
-    /// SQLite does not support MERGE but has an INSERT ... ON CONFLICT DO UPDATE syntax. The problem with this is that it requires the set property
-    /// calls to update a value with a unique constraint of some kind to determine if the row exists and any values not set in the update are reset to their
-    /// default values. We also want to be able to optionally specify a different set of properties to update and insert for cases where primary keys are
-    /// generated manually. So the simplest approach is to enlist in an existing transaction, or create one, then execute the update first and if no rows are
-    /// updated then execute the insert. On SQL Server the update uses table hints (HoldLock, UpdLock) to lock the rows matching the query's Where clause (including
+    /// The upsert enlists in an existing transaction, or creates one, then executes the update first and if no rows are updated then executes the insert.
+    /// On SQL Server the update uses table hints (HoldLock, UpdLock) to lock the rows matching the query's Where clause (including
     /// the range where a missing row would go) until the transaction ends, so a second upsert for the same row waits instead of also inserting. This means that
     /// table hints in the IQueryable are not supported for upsert on SQL Server, and the columns in the query's Where clause should be indexed, otherwise a larger
     /// range (possibly the whole table) is locked for the duration of the transaction.
