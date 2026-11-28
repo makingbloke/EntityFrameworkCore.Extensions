@@ -18,10 +18,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Bugs
 
-17. **With `UseSqliteNoCaseReplacement`, `Trim` / `TrimStart` / `TrimEnd` with a `char` variable runs in .NET, case sensitively** (low, reproduced).
-    * **Why:** `SqliteNoCaseTranslator.cs:403-413` only accepts constant characters, so a variable falls back to EF Core, which trims on the client in a projection (and can't translate it in a `Where`).
-    * **Example:** `e.Name.TrimStart('b')` gives "ody ÉCOLE" (in SQL, ignoring case); with `char ch = 'b'`, `e.Name.TrimStart(ch)` gives "Body ÉCOLE".
-    * **Fix:** pass a single `char` parameter to `nocase_ltrim` etc. (Microsoft.Data.Sqlite binds `char` as text), or document it.
 
 #### Documentation
 

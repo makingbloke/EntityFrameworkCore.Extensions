@@ -412,10 +412,13 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// <param name="functionName">SQLite's function: trim, ltrim or rtrim. With the characters, the nocase_* version of it is used.</param>
     /// <param name="instance">The string to trim.</param>
     /// <param name="arguments">The method's arguments: none, or the characters to trim.</param>
-    /// <returns>The translation, or <see langword="null"/> to use EF Core's own translation if the characters aren't constant.</returns>
+    /// <returns>
+    /// The translation, or <see langword="null"/> to use EF Core's own translation if the characters aren't a constant or a <see cref="char"/> variable.
+    /// </returns>
     /// <remarks>
     /// <c>trim(x) COLLATE NOCASE</c> with no characters, or <c>nocase_trim(x, 'chars') COLLATE NOCASE</c> with the characters as one string constant
-    /// (or ltrim / nocase_ltrim, rtrim / nocase_rtrim): the same shape as EF Core's own translation, with the NOCASE collation (see <see cref="WithNoCaseCollation"/>).
+    /// or a <see cref="char"/> parameter (or ltrim / nocase_ltrim, rtrim / nocase_rtrim): the same shape as EF Core's own translation, with the NOCASE
+    /// collation (see <see cref="WithNoCaseCollation"/>).
     /// </remarks>
     private CollateExpression? TranslateTrim(string functionName, SqlExpression instance, IReadOnlyList<SqlExpression> arguments)
     {
@@ -425,10 +428,13 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
         // With characters, the nocase_* function is the built-in's name with the nocase_ prefix (as SqliteUnicodeFunctionNames defines them).
         if (arguments.Count > 0)
         {
-            string? characters = arguments[0] switch
+            // A char variable arrives as a parameter, which Microsoft.Data.Sqlite binds as text. EF Core can't send a char[] as a parameter,
+            // so a char[] variable is left to EF Core, which trims it on the client.
+            SqlExpression? characters = arguments[0] switch
             {
-                SqlConstantExpression { Value: char value } => new string(value, 1),
-                SqlConstantExpression { Value: char[] { Length: > 0 } value } => new string(value),
+                SqlConstantExpression { Value: char value } => this._sqlExpressionFactory.Constant(new string(value, 1), instance.TypeMapping),
+                SqlConstantExpression { Value: char[] { Length: > 0 } value } => this._sqlExpressionFactory.Constant(new string(value), instance.TypeMapping),
+                SqlParameterExpression parameter when parameter.Type == typeof(char) => this._sqlExpressionFactory.ApplyDefaultTypeMapping(parameter),
                 _ => null,
             };
 
@@ -438,7 +444,7 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
             }
 
             functionName = SqliteUnicodeFunctionNames.NoCasePrefix + functionName;
-            functionArguments.Add(this._sqlExpressionFactory.Constant(characters, instance.TypeMapping));
+            functionArguments.Add(characters);
         }
 
         SqlExpression function = this._sqlExpressionFactory.Function(

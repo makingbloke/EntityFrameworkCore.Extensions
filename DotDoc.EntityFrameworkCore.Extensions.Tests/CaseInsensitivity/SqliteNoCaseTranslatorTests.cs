@@ -82,6 +82,9 @@ public class SqliteNoCaseTranslatorTests
     [DataRow("TrimStartArray", "ÉxabcxÉ", null, $"{SqliteUnicodeFunctionNames.NoCaseLTrimFunction}(", "abcxÉ", DisplayName = "NoCaseColumn TrimStart(char[])")]
     [DataRow("TrimEnd", "ÉabcÉ", null, $"{SqliteUnicodeFunctionNames.NoCaseRTrimFunction}(", "Éabc", DisplayName = "NoCaseColumn TrimEnd(char)")]
     [DataRow("TrimEndArray", "ÉxabcxÉ", null, $"{SqliteUnicodeFunctionNames.NoCaseRTrimFunction}(", "Éxabc", DisplayName = "NoCaseColumn TrimEnd(char[])")]
+    [DataRow("TrimVariable", "ÉabcÉ", null, $"{SqliteUnicodeFunctionNames.NoCaseTrimFunction}(", "abc", DisplayName = "NoCaseColumn Trim(char) with a variable")]
+    [DataRow("TrimStartVariable", "ÉabcÉ", null, $"{SqliteUnicodeFunctionNames.NoCaseLTrimFunction}(", "abcÉ", DisplayName = "NoCaseColumn TrimStart(char) with a variable")]
+    [DataRow("TrimEndVariable", "ÉabcÉ", null, $"{SqliteUnicodeFunctionNames.NoCaseRTrimFunction}(", "Éabc", DisplayName = "NoCaseColumn TrimEnd(char) with a variable")]
     public async Task Translate_NoCaseColumn_UsesNoCaseFunctions(string method, string value, string? argument, string expectedFunction, string? expected)
     {
         // ARRANGE
@@ -95,6 +98,28 @@ public class SqliteNoCaseTranslatorTests
         // ASSERT
         Assert.Contains(expectedFunction, sql, "nocase_* function not used");
         Assert.AreEqual(expected, result, "Invalid result");
+    }
+
+    /// <summary>
+    /// Test TrimStart on a NOCASE column with a char[] variable keeps EF Core's own handling, which trims on the client, case sensitively,
+    /// as EF Core can't send a char[] as a parameter.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [TestMethod]
+    public async Task Translate_TrimCharArrayVariable_UsesEfCoreTranslation()
+    {
+        // ARRANGE
+        using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "ÉabcÉ").ConfigureAwait(false);
+        char[] trimChars = ['é'];
+        IQueryable<string> query = context.TestTable1.Select(e => e.TestField.TrimStart(trimChars));
+
+        // ACT
+        string sql = query.ToQueryString();
+        string result = await query.SingleAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ASSERT
+        Assert.DoesNotContain(SqliteUnicodeFunctionNames.NoCaseLTrimFunction, sql, "nocase_ltrim used");
+        Assert.AreEqual("ÉabcÉ", result, "Invalid result");
     }
 
     /// <summary>
@@ -468,8 +493,9 @@ public class SqliteNoCaseTranslatorTests
     /// as it does on SQL Server (where a function's result has its argument's collation).
     /// </summary>
     /// <param name="method">
-    /// The method: Replace (Replace("x", "y")), Trim, TrimStart or TrimEnd (with 'x'), TrimWhitespace, TrimStartWhitespace or TrimEndWhitespace
-    /// (Trim(), TrimStart() or TrimEnd()), Substring (Substring(1)), SubstringLength (Substring(1, 5)), ToLower or ToUpper.
+    /// The method: Replace (Replace("x", "y")), Trim, TrimStart or TrimEnd (with 'x'), TrimStartVariable (TrimStart with a char variable holding 'x'),
+    /// TrimWhitespace, TrimStartWhitespace or TrimEndWhitespace (Trim(), TrimStart() or TrimEnd()), Substring (Substring(1)), SubstringLength
+    /// (Substring(1, 5)), ToLower or ToUpper.
     /// </param>
     /// <param name="value">The value stored in the database.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -482,6 +508,7 @@ public class SqliteNoCaseTranslatorTests
     [DataRow("Trim", "xécolex", DisplayName = "CompareMethodResult Trim(char)")]
     [DataRow("TrimStart", "xécole", DisplayName = "CompareMethodResult TrimStart(char)")]
     [DataRow("TrimEnd", "écolex", DisplayName = "CompareMethodResult TrimEnd(char)")]
+    [DataRow("TrimStartVariable", "Xécole", DisplayName = "CompareMethodResult TrimStart(char) with a variable")]
     [DataRow("TrimWhitespace", "  école  ", DisplayName = "CompareMethodResult Trim()")]
     [DataRow("TrimStartWhitespace", "  école", DisplayName = "CompareMethodResult TrimStart()")]
     [DataRow("TrimEndWhitespace", "école  ", DisplayName = "CompareMethodResult TrimEnd()")]
@@ -494,6 +521,7 @@ public class SqliteNoCaseTranslatorTests
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, value).ConfigureAwait(false);
         IQueryable<TestTable1> table = context.TestTable1;
+        char trimChar = 'x';
 
         IQueryable<TestTable1> query = method switch
         {
@@ -501,6 +529,7 @@ public class SqliteNoCaseTranslatorTests
             "Trim" => table.Where(e => e.TestField.Trim('x') == "ÉcOlE"),
             "TrimStart" => table.Where(e => e.TestField.TrimStart('x') == "ÉcOlE"),
             "TrimEnd" => table.Where(e => e.TestField.TrimEnd('x') == "ÉcOlE"),
+            "TrimStartVariable" => table.Where(e => e.TestField.TrimStart(trimChar) == "ÉcOlE"),
             "TrimWhitespace" => table.Where(e => e.TestField.Trim() == "ÉcOlE"),
             "TrimStartWhitespace" => table.Where(e => e.TestField.TrimStart() == "ÉcOlE"),
             "TrimEndWhitespace" => table.Where(e => e.TestField.TrimEnd() == "ÉcOlE"),
@@ -992,7 +1021,8 @@ public class SqliteNoCaseTranslatorTests
     /// IndexOfCharStartIndex (IndexOf('é', 1)), StartsWith, StartsWithChar (StartsWith('é')), EndsWith, EndsWithChar (EndsWith('é')),
     /// Like (EF.Functions.Like), LikeEscape (EF.Functions.Like with ! as the escape character), Replace (Replace(argument, "x")),
     /// ReplaceChar (Replace('é', 'x')), Trim, TrimStart and TrimEnd (with the constant 'é'), TrimArray, TrimStartArray and TrimEndArray
-    /// (with the constant characters 'é' and 'x'), ToLower or ToUpper.
+    /// (with the constant characters 'é' and 'x'), TrimVariable, TrimStartVariable and TrimEndVariable (with a char variable holding 'é'),
+    /// ToLower or ToUpper.
     /// </param>
     /// <param name="argument">The argument to the method, if it takes one that isn't a constant.</param>
     /// <returns>The query: the matching values for a method used in a Where, otherwise the method's result.</returns>
@@ -1001,6 +1031,9 @@ public class SqliteNoCaseTranslatorTests
     [SuppressMessage("Performance", "CA1861:Avoid constant arrays as arguments", Justification = "EF Core only translates Trim(char[]) when the array is a constant in the query, not a field.")]
     private static IQueryable<object> GetMethodQuery(IQueryable<TestTable1> table, string method, string? argument)
     {
+        // Captured by the queries below, so EF Core sends it as a parameter.
+        char trimChar = 'é';
+
         return method switch
         {
             "Contains" => table.Where(e => e.TestField.Contains(argument!)).Select(e => (object)e.TestField),
@@ -1023,6 +1056,9 @@ public class SqliteNoCaseTranslatorTests
             "TrimStartArray" => table.Select(e => (object)e.TestField.TrimStart(new[] { 'é', 'x' })),
             "TrimEnd" => table.Select(e => (object)e.TestField.TrimEnd('é')),
             "TrimEndArray" => table.Select(e => (object)e.TestField.TrimEnd(new[] { 'é', 'x' })),
+            "TrimVariable" => table.Select(e => (object)e.TestField.Trim(trimChar)),
+            "TrimStartVariable" => table.Select(e => (object)e.TestField.TrimStart(trimChar)),
+            "TrimEndVariable" => table.Select(e => (object)e.TestField.TrimEnd(trimChar)),
             "ToLower" => table.Select(e => (object)e.TestField.ToLower()),
             "ToUpper" => table.Select(e => (object)e.TestField.ToUpper()),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown method"),

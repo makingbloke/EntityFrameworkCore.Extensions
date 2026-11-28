@@ -54,7 +54,7 @@ public static class SqliteNoCaseReplacementExtensions
     /// change every letter, on every column;
     /// </description></item>
     /// <item><description>
-    /// Makes Contains, IndexOf, StartsWith, EndsWith, Replace, Trim / TrimStart / TrimEnd (with constant characters) and
+    /// Makes Contains, IndexOf, StartsWith, EndsWith, Replace, Trim / TrimStart / TrimEnd (with constant characters or a char variable) and
     /// EF.Functions.Like ignore case in the same way, on a NOCASE column or EF.Functions.Collate(..., "NOCASE"), by translating
     /// them to nocase_* functions it registers alongside SQLite's built-in ones;
     /// </description></item>

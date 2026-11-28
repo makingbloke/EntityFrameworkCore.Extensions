@@ -102,7 +102,7 @@ Does the following on each connection EF Core uses, including one that was alrea
   grouping and indexes on a NOCASE column ignore the case of every letter (é = É) but not accents (e ≠ é);
 - Replaces SQLite's lower and upper functions, which only change ASCII letters, with Unicode ones, so ToLower() and ToUpper()
   change every letter, on every column;
-- Makes Contains, IndexOf, StartsWith, EndsWith, Replace, Trim / TrimStart / TrimEnd (with constant characters) and
+- Makes Contains, IndexOf, StartsWith, EndsWith, Replace, Trim / TrimStart / TrimEnd (with constant characters or a char variable) and
   EF.Functions.Like ignore case in the same way, on a NOCASE column or EF.Functions.Collate(..., "NOCASE"), by translating
   them to nocase_* functions it registers alongside SQLite's built-in ones;
 - Gives the result of Replace, Substring, ToLower, ToUpper and Trim / TrimStart / TrimEnd on a NOCASE column, and of a concatenation,

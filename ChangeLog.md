@@ -31,10 +31,12 @@
   | `StartsWith`, `EndsWith` | `nocase_startswith`, `nocase_endswith` | `LIKE` (ignores the case of ASCII letters only) |
   | `EF.Functions.Like` | `nocase_like` | `LIKE` (ignores the case of ASCII letters only) |
   | `Replace` | `nocase_replace` | `replace` (case sensitive) |
-  | `Trim`, `TrimStart`, `TrimEnd` with characters | `nocase_trim`, `nocase_ltrim`, `nocase_rtrim` | `trim`, `ltrim`, `rtrim` (case sensitive) |
+  | `Trim`, `TrimStart`, `TrimEnd` with characters (constants or a `char` variable) | `nocase_trim`, `nocase_ltrim`, `nocase_rtrim` | `trim`, `ltrim`, `rtrim` (case sensitive) |
   | `Trim()`, `TrimStart()`, `TrimEnd()`, `Substring`, `ToLower()`, `ToUpper()` | SQLite's own function, but the result keeps the `NOCASE` collation | the result is compared as `BINARY` |
 
   The results of `Replace`, `Substring`, `ToLower()`, `ToUpper()` and the `Trim` methods on a `NOCASE` column, and of a string concatenation (`+` or `string.Concat`), `??` or conditional expression with a `NOCASE` operand, keep the `NOCASE` collation, as they do on SQL Server. So comparing a result (e.g. `e.Name.Trim() == "abc"` or `e.First + e.Last == "abc"`), sorting or grouping by it, or calling another of these methods on it, ignores case too.
+
+  The `Trim` methods with a `char[]` variable (rather than constant characters) are left to EF Core, which can't send a `char[]` to the database, so they trim in .NET, case sensitively, in the final projection, and can't be translated anywhere else.
 
   A `NOCASE` column searched for in a constant or parameter (e.g. `search.Contains(e.Name)`, `search.IndexOf(e.Name)`, `text.Replace(e.Name, "x")` or `EF.Functions.Like("abc", e.Pattern)`) ignores case too, as on SQL Server, where the column's collation takes priority over the constant's or parameter's.
 * ** Breaking Change ** `UseSqliteNoCaseReplacement()` now also replaces SQLite's `lower` and `upper` functions with Unicode ones, so `ToLower()` and `ToUpper()` (and `lower()` and `upper()` in raw SQL) change non-ASCII letters (`é` / `É`) as they do on SQL Server, on every column. Previously only ASCII letters were changed.
