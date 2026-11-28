@@ -85,7 +85,7 @@ The text that will be searched for in the property\.
 
 `useStemming` [System\.Boolean](https://learn.microsoft.com/en-us/dotnet/api/system.boolean 'System\.Boolean')
 
-A value indicating whether stemming will be used when searching\.
+A value indicating whether stemming will be used when searching\. It must be a constant or a variable, not a column or an expression that uses one\.
 
 #### Returns
 [System\.Boolean](https://learn.microsoft.com/en-us/dotnet/api/system.boolean 'System\.Boolean')  
@@ -133,13 +133,13 @@ The text that will be searched for in the property\.
 
 `useStemming` [System\.Boolean](https://learn.microsoft.com/en-us/dotnet/api/system.boolean 'System\.Boolean')
 
-A value indicating whether stemming will be used when searching\.
+A value indicating whether stemming will be used when searching\. It must be a constant or a variable, not a column or an expression that uses one\.
 
 <a name='DotDoc.EntityFrameworkCore.Extensions.FreeTextSearchFunction.FreeTextSearchDbFunctionsExtensions.FreeTextSearch(thisMicrosoft.EntityFrameworkCore.DbFunctions,object,string,bool,int).languageTerm'></a>
 
 `languageTerm` [System\.Int32](https://learn.microsoft.com/en-us/dotnet/api/system.int32 'System\.Int32')
 
-A Language ID from the sys\.syslanguages table \(SQL Server only\)\.
+A Language ID from the sys\.syslanguages table \(SQL Server only\)\. It must be a constant or a variable, not a column or an expression that uses one\.
 
 #### Returns
 [System\.Boolean](https://learn.microsoft.com/en-us/dotnet/api/system.boolean 'System\.Boolean')  
@@ -187,7 +187,7 @@ The text that will be searched for in the property\.
 
 `languageTerm` [System\.Int32](https://learn.microsoft.com/en-us/dotnet/api/system.int32 'System\.Int32')
 
-A Language ID from the sys\.syslanguages table \(SQL Server only\)\.
+A Language ID from the sys\.syslanguages table \(SQL Server only\)\. It must be a constant or a variable, not a column or an expression that uses one\.
 
 #### Returns
 [System\.Boolean](https://learn.microsoft.com/en-us/dotnet/api/system.boolean 'System\.Boolean')  

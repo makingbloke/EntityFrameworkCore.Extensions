@@ -18,9 +18,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Bugs
 
-15. **A non-constant `useStemming` or `languageTerm` in `FreeTextSearch` gives an `InvalidCastException`** (low, read).
-    * **Why:** `[NotParameterized]` only inlines captured values; an entity member (e.g. `FreeTextSearch(x.Text, s, x.Flag)`) arrives as a column, and `FreeTextSearchArguments.cs:54,58` casts it to `SqlConstantExpression`.
-    * **Fix:** use a pattern match and throw an `InvalidOperationException` saying the argument must be a constant.
 16. **On SQL Server, `ExecutePagedQueryAsync` rejects `WITH XMLNAMESPACES (...) SELECT ...`** (low, reproduced).
     * **Why:** `SkipCommonTableExpressions` (`SqlDialect.cs:380-431`) expects `name [(columns)] AS (`, and `XMLNAMESPACES` has no `AS`, so a valid SELECT throws "Only SELECT queries can be paged".
     * **Fix:** skip `XMLNAMESPACES (...)` (and a following comma) on SQL Server, or document that it isn't supported.

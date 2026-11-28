@@ -45,7 +45,7 @@ internal sealed class SqliteFreeTextSearchTranslator : IMethodCallTranslator
     #region public methods
 
     /// <inheritdoc/>
-    /// <exception cref="InvalidOperationException">The property reference argument of <c>FreeTextSearch</c> is not a column, or the search uses stemming and the column's table has no stemming table set.
+    /// <exception cref="InvalidOperationException">The property reference argument of <c>FreeTextSearch</c> is not a column, its use stemming or language term argument is not a constant, or the search uses stemming and the column's table has no stemming table set.
     /// </exception>
     public SqlExpression? Translate(SqlExpression? instance, MethodInfo method, IReadOnlyList<SqlExpression> arguments, IDiagnosticsLogger<DbLoggerCategory.Query> logger)
     {

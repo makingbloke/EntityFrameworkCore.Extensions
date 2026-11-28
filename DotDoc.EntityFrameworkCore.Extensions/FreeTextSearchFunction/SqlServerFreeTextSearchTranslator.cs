@@ -44,7 +44,7 @@ internal sealed class SqlServerFreeTextSearchTranslator : IMethodCallTranslator
     #region public methods
 
     /// <inheritdoc/>
-    /// <exception cref="InvalidOperationException">The property reference argument of <c>FreeTextSearch</c> is not a column.</exception>
+    /// <exception cref="InvalidOperationException">The property reference argument of <c>FreeTextSearch</c> is not a column, or its use stemming or language term argument is not a constant.</exception>
     public SqlExpression? Translate(SqlExpression? instance, MethodInfo method, IReadOnlyList<SqlExpression> arguments, IDiagnosticsLogger<DbLoggerCategory.Query> logger)
     {
         if (FreeTextSearchDbFunctionsExtensions.FreeTextSearchMethods.Contains(method))

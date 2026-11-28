@@ -62,7 +62,7 @@ public static class FreeTextSearchDbFunctionsExtensions
     /// <param name="dbFunctions">The <see cref="DbFunctions"/> instance.</param>
     /// <param name="propertyReference">The property on which the search will be performed.</param>
     /// <param name="freeText">The text that will be searched for in the property.</param>
-    /// <param name="useStemming">A value indicating whether stemming will be used when searching.</param>
+    /// <param name="useStemming">A value indicating whether stemming will be used when searching. It must be a constant or a variable, not a column or an expression that uses one.</param>
     /// <returns>A <see cref="bool"/> value indicating whether the text exists in the property.</returns>
     /// <exception cref="InvalidOperationException">The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client evaluation).</exception>
     /// <remarks>
@@ -82,7 +82,7 @@ public static class FreeTextSearchDbFunctionsExtensions
     /// <param name="dbFunctions">The <see cref="DbFunctions"/> instance.</param>
     /// <param name="propertyReference">The property on which the search will be performed.</param>
     /// <param name="freeText">The text that will be searched for in the property.</param>
-    /// <param name="languageTerm">A Language ID from the sys.syslanguages table (SQL Server only).</param>
+    /// <param name="languageTerm">A Language ID from the sys.syslanguages table (SQL Server only). It must be a constant or a variable, not a column or an expression that uses one.</param>
     /// <returns>A <see cref="bool"/> value indicating whether the text exists in the property.</returns>
     /// <exception cref="InvalidOperationException">The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client evaluation).</exception>
     /// <remarks>
@@ -102,8 +102,8 @@ public static class FreeTextSearchDbFunctionsExtensions
     /// <param name="dbFunctions">The <see cref="DbFunctions"/> instance.</param>
     /// <param name="propertyReference">The property on which the search will be performed.</param>
     /// <param name="freeText">The text that will be searched for in the property.</param>
-    /// <param name="useStemming">A value indicating whether stemming will be used when searching.</param>
-    /// <param name="languageTerm">A Language ID from the sys.syslanguages table (SQL Server only).</param>
+    /// <param name="useStemming">A value indicating whether stemming will be used when searching. It must be a constant or a variable, not a column or an expression that uses one.</param>
+    /// <param name="languageTerm">A Language ID from the sys.syslanguages table (SQL Server only). It must be a constant or a variable, not a column or an expression that uses one.</param>
     /// <returns>A <see cref="bool"/> value indicating whether the text exists in the property.</returns>
     /// <exception cref="InvalidOperationException">The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client evaluation).</exception>
     /// <remarks>

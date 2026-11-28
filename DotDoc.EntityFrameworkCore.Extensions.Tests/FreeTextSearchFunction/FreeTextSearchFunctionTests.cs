@@ -1049,6 +1049,36 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
         Assert.Contains(@"""FreeTextHierarchy_Stemming"" AS", sql, StringComparison.OrdinalIgnoreCase, "Stemming table not searched");
     }
 
+    /// <summary>
+    /// Test FreeTextSearch with a useStemming or languageTerm argument that comes from the row rather than a constant or variable.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="connectionString">A connection string for the database type (no connection is opened).</param>
+    /// <param name="argumentName">The name of the argument that isn't a constant.</param>
+    /// <remarks>
+    /// Both arguments change the shape of the SQL, so they can't come from the row. The SQL is generated without being run, so this test does not
+    /// need a database.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, "Data Source=:memory:", "useStemming", DisplayName = $"NonConstantArgument {DatabaseTypes.Sqlite} useStemming")]
+    [DataRow(DatabaseTypes.Sqlite, "Data Source=:memory:", "languageTerm", DisplayName = $"NonConstantArgument {DatabaseTypes.Sqlite} languageTerm")]
+    [DataRow(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", "useStemming", DisplayName = $"NonConstantArgument {DatabaseTypes.SqlServer} useStemming")]
+    [DataRow(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", "languageTerm", DisplayName = $"NonConstantArgument {DatabaseTypes.SqlServer} languageTerm")]
+    public void FreeTextSearch_NonConstantArgument_ThrowsInvalidOperationException(string databaseType, string connectionString, string argumentName)
+    {
+        // ARRANGE
+        using Context context = new(databaseType, connectionString);
+
+        IQueryable<FreeText> query = argumentName == "useStemming"
+            ? context.TestFreeText.Where(e => EF.Functions.FreeTextSearch(e.FreeTextField!, "Apple", e.Id > 1))
+            : context.TestFreeText.Where(e => EF.Functions.FreeTextSearch(e.FreeTextField!, "Apple", (int)e.Id));
+
+        // ACT / ASSERT
+        InvalidOperationException exception = Assert.ThrowsExactly<InvalidOperationException>(() => query.ToQueryString(), "Unexpected exception");
+
+        Assert.Contains($"The {argumentName} argument of FreeTextSearch must be a constant", exception.Message, "Unexpected exception message");
+    }
+
     #endregion FreeTextSearch tests
 
     #region private methods

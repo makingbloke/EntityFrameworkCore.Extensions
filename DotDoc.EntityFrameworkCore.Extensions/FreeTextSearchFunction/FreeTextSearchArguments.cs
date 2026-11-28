@@ -20,7 +20,7 @@ internal sealed class FreeTextSearchArguments
     /// <param name="method">The <see cref="MethodInfo"/> of the method being called.</param>
     /// <param name="arguments">Method arguments.</param>
     /// <exception cref="ArgumentNullException"><paramref name="method"/> or <paramref name="arguments"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The property reference argument is not a column, or <paramref name="method"/> has an argument that isn't recognised.</exception>
+    /// <exception cref="InvalidOperationException">The property reference argument is not a column, the use stemming or language term argument is not a constant, or <paramref name="method"/> has an argument that isn't recognised.</exception>
     public FreeTextSearchArguments(MethodInfo method, IReadOnlyList<SqlExpression> arguments)
     {
         ArgumentNullException.ThrowIfNull(method);
@@ -51,11 +51,15 @@ internal sealed class FreeTextSearchArguments
                     break;
 
                 case "useStemming":
-                    this.UseStemming = (SqlConstantExpression)argument;
+                    this.UseStemming = argument is SqlConstantExpression useStemming
+                        ? useStemming
+                        : throw new InvalidOperationException($"The {parameter.Name} argument of FreeTextSearch must be a constant or a variable, not a column or an expression that uses one.");
                     break;
 
                 case "languageTerm":
-                    this.LanguageTerm = (SqlConstantExpression)argument;
+                    this.LanguageTerm = argument is SqlConstantExpression languageTerm
+                        ? languageTerm
+                        : throw new InvalidOperationException($"The {parameter.Name} argument of FreeTextSearch must be a constant or a variable, not a column or an expression that uses one.");
                     break;
 
                 default:
