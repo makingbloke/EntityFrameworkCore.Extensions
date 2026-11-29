@@ -168,7 +168,7 @@ public class MatchFunctionTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.Sqlite,
-            "Data Source=:memory:",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite),
             optionsBuilder =>
             {
                 optionsBuilder.UseMatchExtensions();

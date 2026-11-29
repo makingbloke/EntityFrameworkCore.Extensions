@@ -6,34 +6,27 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.FreeTextSearch;
 
 /// <summary>
-/// Customer, with an <see cref="Model.Address"/> mapped as an owned type or a complex type.
+/// Free Text With Part, for free text tests where the field searched is in a <see cref="FreeTextPart"/> mapped as an owned type or a complex type.
 /// </summary>
-/// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with <c>ExecuteUpdateTestUtils.AddCustomer</c>.</remarks>
-public class Customer
+/// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with its custom model creation actions.</remarks>
+public class FreeTextWithPart
 {
     #region public properties
 
     /// <summary>
-    /// Gets or sets the Database Id.
+    /// Gets or sets the database Id.
     /// </summary>
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     [Key]
     public long Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the Name.
+    /// Gets or sets the part holding the free text field.
     /// </summary>
-    [MaxLength(256)]
-    [Required]
-    public required string Name { get; set; }
-
-    /// <summary>
-    /// Gets or sets the Address.
-    /// </summary>
-    public Address Address { get; set; } = new();
+    public FreeTextPart Part { get; set; } = new();
 
     #endregion public properties
 }

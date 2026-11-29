@@ -4,7 +4,7 @@
 
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.CaseInsensitivity;
 
 /// <summary>
 /// Text Code Converter, which stores a <see cref="TextCode"/> as a string.

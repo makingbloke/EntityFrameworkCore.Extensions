@@ -6,7 +6,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.FreeTextSearch;
 
 /// <summary>
 /// Free Text Entity, for tests of a free text table mapped as an ordinary entity type rather than a shared type entity.

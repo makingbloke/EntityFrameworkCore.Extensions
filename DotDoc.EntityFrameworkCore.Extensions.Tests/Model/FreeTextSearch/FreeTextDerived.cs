@@ -4,30 +4,22 @@
 
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.FreeTextSearch;
 
 /// <summary>
-/// Free Text Base, the base type of <see cref="FreeTextDerived"/>, for free text tests that use table-per-hierarchy inheritance.
+/// Free Text Derived, derived from <see cref="FreeTextBase"/> (table-per-hierarchy inheritance, so stored in the same table).
 /// </summary>
 /// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with its custom model creation actions.</remarks>
-public class FreeTextBase
+public class FreeTextDerived : FreeTextBase
 {
     #region public properties
 
     /// <summary>
-    /// Gets or sets the database Id.
-    /// </summary>
-    [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
-    [Key]
-    public long Id { get; set; }
-
-    /// <summary>
-    /// Gets or sets the free text field.
+    /// Gets or sets the free text field declared on the derived type.
     /// </summary>
     [MaxLength]
-    public string? FreeTextField { get; set; }
+    public string? DerivedField { get; set; }
 
     #endregion public properties
 }

@@ -5,7 +5,7 @@
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using System.ComponentModel.DataAnnotations;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 
 /// <summary>
 /// Dog, derived from <see cref="Animal"/>.

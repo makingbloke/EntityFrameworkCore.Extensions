@@ -4,7 +4,7 @@
 
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 
 /// <summary>
 /// Car, derived from the abstract <see cref="Vehicle"/>.

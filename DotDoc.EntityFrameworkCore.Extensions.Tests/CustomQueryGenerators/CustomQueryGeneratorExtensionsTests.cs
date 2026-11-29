@@ -7,6 +7,7 @@ using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.ExecuteUpdate;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+using DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;

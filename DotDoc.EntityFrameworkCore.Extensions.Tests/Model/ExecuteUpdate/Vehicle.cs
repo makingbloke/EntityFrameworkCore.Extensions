@@ -6,27 +6,29 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 
 /// <summary>
-/// Free Text With Part, for free text tests where the field searched is in a <see cref="FreeTextPart"/> mapped as an owned type or a complex type.
+/// Vehicle, the abstract base type of <see cref="Car"/>, for tests that insert a row of an abstract type.
 /// </summary>
-/// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with its custom model creation actions.</remarks>
-public class FreeTextWithPart
+/// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with <c>ExecuteUpdateTestUtils.AddVehicles</c> (table-per-hierarchy).</remarks>
+public abstract class Vehicle
 {
     #region public properties
 
     /// <summary>
-    /// Gets or sets the database Id.
+    /// Gets or sets the Database Id.
     /// </summary>
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     [Key]
     public long Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the part holding the free text field.
+    /// Gets or sets the Name.
     /// </summary>
-    public FreeTextPart Part { get; set; } = new();
+    [MaxLength(256)]
+    [Required]
+    public required string Name { get; set; }
 
     #endregion public properties
 }

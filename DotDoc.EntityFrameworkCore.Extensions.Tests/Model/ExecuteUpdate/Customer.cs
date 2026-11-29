@@ -6,14 +6,13 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 
 /// <summary>
-/// Mapped Entity, for tests that need properties mapped differently from their names and types (a column name, a value converter)
-/// and a query filter.
+/// Customer, with an <see cref="ExecuteUpdate.Address"/> mapped as an owned type or a complex type.
 /// </summary>
-/// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with <c>ExecuteUpdateTestUtils.AddMappedEntities</c>.</remarks>
-public class MappedEntity
+/// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with <c>ExecuteUpdateTestUtils.AddCustomer</c>.</remarks>
+public class Customer
 {
     #region public properties
 
@@ -25,21 +24,16 @@ public class MappedEntity
     public long Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the Name (mapped to a column with a different name).
+    /// Gets or sets the Name.
     /// </summary>
     [MaxLength(256)]
     [Required]
     public required string Name { get; set; }
 
     /// <summary>
-    /// Gets or sets the Day (stored as a string by a value converter).
+    /// Gets or sets the Address.
     /// </summary>
-    public DayOfWeek Day { get; set; }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the row has been soft deleted (hidden by a query filter).
-    /// </summary>
-    public bool IsDeleted { get; set; }
+    public Address Address { get; set; } = new();
 
     #endregion public properties
 }

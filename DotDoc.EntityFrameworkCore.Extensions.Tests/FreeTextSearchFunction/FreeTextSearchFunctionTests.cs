@@ -6,6 +6,7 @@ using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
 using DotDoc.EntityFrameworkCore.Extensions.FreeTextSearchFunction;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+using DotDoc.EntityFrameworkCore.Extensions.Tests.Model.FreeTextSearch;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -674,7 +675,7 @@ public class FreeTextSearchFunctionTests
 
         using Context context = new(
             DatabaseTypes.Sqlite,
-            "Data Source=:memory:",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite),
             useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
@@ -1001,7 +1002,7 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
         // ARRANGE
         using Context context = new(
             DatabaseTypes.Sqlite,
-            "Data Source=:memory:",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite),
             useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
@@ -1034,7 +1035,7 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
         // ARRANGE
         using Context context = new(
             DatabaseTypes.Sqlite,
-            "Data Source=:memory:",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite),
             useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {

@@ -4,7 +4,7 @@
 
 using System.ComponentModel.DataAnnotations;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.FreeTextSearch;
 
 /// <summary>
 /// Free Text Part of a <see cref="FreeTextWithPart"/>, mapped as an owned type or a complex type.

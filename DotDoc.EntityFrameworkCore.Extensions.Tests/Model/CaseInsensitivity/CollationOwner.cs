@@ -6,32 +6,27 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.CaseInsensitivity;
 
 /// <summary>
-/// Animal, the base type of <see cref="Dog"/>, for tests that use inheritance.
+/// Collation Owner, for collation tests on the string properties of a <see cref="CollationPart"/> mapped as a complex type.
 /// </summary>
-/// <remarks>
-/// It isn't in <see cref="Context"/>'s model: a test adds it with <c>ExecuteUpdateTestUtils.AddMappedEntities</c> (table-per-hierarchy)
-/// or <c>ExecuteUpdateTestUtils.AddAnimals</c> (table-per-type or table-per-concrete-type).
-/// </remarks>
-public class Animal
+/// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with its custom model creation actions.</remarks>
+public class CollationOwner
 {
     #region public properties
 
     /// <summary>
-    /// Gets or sets the Database Id.
+    /// Gets or sets the database Id.
     /// </summary>
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     [Key]
     public long Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the Name.
+    /// Gets or sets the part, mapped as a complex type.
     /// </summary>
-    [MaxLength(256)]
-    [Required]
-    public required string Name { get; set; }
+    public CollationPart Part { get; set; } = new();
 
     #endregion public properties
 }

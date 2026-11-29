@@ -6,7 +6,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.CaseInsensitivity;
 
 /// <summary>
 /// Converted Text, for collation tests on properties whose CLR type isn't <see cref="string"/>: values stored through a value converter, and chars.
