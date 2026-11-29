@@ -27,9 +27,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Package
 
-36. **Package metadata gaps** (low, read).
-    * **Why:** the nuspec's `<repository>` has a commit but no URL, there's no symbols package (so the SourceLink data goes nowhere), and there are no release notes.
-    * **Fix:** add `PublishRepositoryUrl`, `IncludeSymbols` with `SymbolPackageFormat` `snupkg`, and `PackageReleaseNotes` (a link to the ChangeLog) to Directory.Build.props, and build the release package with `-p:ContinuousIntegrationBuild=true`.
 
 #### Back burner
 

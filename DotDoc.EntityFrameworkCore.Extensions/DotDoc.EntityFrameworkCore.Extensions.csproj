@@ -5,6 +5,13 @@
     <Version>7.0.0</Version>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
+    <DebugType>embedded</DebugType>
+    <PackageReleaseNotes>https://github.com/makingbloke/EntityFrameworkCore.Extensions/blob/master/ChangeLog.md</PackageReleaseNotes>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="DefaultDocumentation">
       <PrivateAssets>all</PrivateAssets>

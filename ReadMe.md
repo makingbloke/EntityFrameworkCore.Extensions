@@ -12,6 +12,8 @@ https://github.com/mareek/UUIDNext
 
 EntityFrameworkCore.Extensions is a set of utility extension methods for Entity Framework Core.
 
+The API documentation, generated from the code comments, is in the [wiki](https://github.com/makingbloke/EntityFrameworkCore.Extensions/wiki).
+
 ## Pre-Requisites
 
 The library and tests use .Net 11.0 and Entity Framework Core v11. 
