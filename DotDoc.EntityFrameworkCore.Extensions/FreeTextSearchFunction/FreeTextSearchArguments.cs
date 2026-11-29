@@ -43,7 +43,7 @@ internal sealed class FreeTextSearchArguments
                 case "propertyReference":
                     this.PropertyReference = argument is ColumnExpression propertyReference
                         ? propertyReference
-                        : throw new InvalidOperationException("PropertyReference argument is not a column expression");
+                        : throw new InvalidOperationException($"The {parameter.Name} argument of FreeTextSearch must be a property mapped to a column, not an expression such as a method call or a concatenation.");
                     break;
 
                 case "freeText":
