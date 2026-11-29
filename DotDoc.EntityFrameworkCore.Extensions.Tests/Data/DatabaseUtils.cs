@@ -48,9 +48,9 @@ public static class DatabaseUtils
     #region private fields
 
     /// <summary>
-    /// The current test's SQL Server database, (if it has used one).
+    /// The connection string of the current test's SQL Server database (if it has used one).
     /// </summary>
-    private static string? _sqlServerTestDatabaseName;
+    private static string? _sqlServerConnectionString;
 
     #endregion private fields
 
@@ -78,20 +78,21 @@ public static class DatabaseUtils
         Action<ModelConfigurationBuilder>? customConventionActions = null,
         bool useFreeTextSearch = false)
     {
+        ArgumentNullException.ThrowIfNull(testContext);
+
         CancellationToken cancellationToken = testContext.CancellationToken;
-        Context context;
+
+        Context context = new(
+            databaseType,
+            GetConnectionString(testContext, databaseType),
+            customConfigurationActions,
+            customModelCreationActions,
+            customConventionActions,
+            useFreeTextSearch);
 
         switch (databaseType)
         {
             case DatabaseTypes.Sqlite:
-                context = new(
-                    databaseType,
-                    GetConnectionString(testContext, databaseType),
-                    customConfigurationActions,
-                    customModelCreationActions,
-                    customConventionActions,
-                    useFreeTextSearch);
-
                 if (createNew)
                 {
                     await context.Database.EnsureDeletedAsync(cancellationToken).ConfigureAwait(false);
@@ -103,14 +104,6 @@ public static class DatabaseUtils
                 break;
 
             case DatabaseTypes.SqlServer:
-                context = new(
-                    databaseType,
-                    GetConnectionString(testContext, databaseType),
-                    customConfigurationActions,
-                    customModelCreationActions,
-                    customConventionActions,
-                    useFreeTextSearch);
-
                 // The full text catalog and index are in the model (see Context.OnModelCreating), so EnsureCreated creates them.
                 if (createNew)
                 {
@@ -150,8 +143,8 @@ public static class DatabaseUtils
                 return GetSqliteConnectionString(Path.Combine(testContext.TestTempDirectory!, SqliteTestDatabaseFileName));
 
             case DatabaseTypes.SqlServer:
-                _sqlServerTestDatabaseName = GetSqlServerTestDatabaseName(testContext);
-                return GetSqlServerConnectionString(_sqlServerTestDatabaseName);
+                _sqlServerConnectionString = GetSqlServerConnectionString(GetSqlServerTestDatabaseName(testContext));
+                return _sqlServerConnectionString;
 
             default:
                 throw new UnsupportedDatabaseTypeException();
@@ -159,25 +152,31 @@ public static class DatabaseUtils
     }
 
     /// <summary>
-    /// Drop the test's SQL Server database if the test used one and passed. A failed test's database is kept, so it can be looked at.
+    /// Get a SQLite connection string for a database.
     /// </summary>
-    /// <param name="testContext">The MSTest test context.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    public static async Task DropSqlServerTestDatabaseAsync(TestContext testContext)
+    /// <param name="dataSource">The path to the database.</param>
+    /// <returns>The connection string.</returns>
+    /// <exception cref="AssertInconclusiveException">The SQLite tests are turned off.</exception>
+    public static string GetSqliteConnectionString(string dataSource)
     {
-        ArgumentNullException.ThrowIfNull(testContext);
-
-        string? databaseName = _sqlServerTestDatabaseName;
-        _sqlServerTestDatabaseName = null;
-
-        if (databaseName is null || testContext.CurrentTestOutcome != UnitTestOutcome.Passed)
+        return new SqliteConnectionStringBuilder(GetConnectionStringSetting(DatabaseTypes.Sqlite))
         {
-            return;
-        }
+            DataSource = dataSource
+        }.ToString();
+    }
 
-        // EnsureDeleted clears the connection pools and closes any open connections before dropping the database.
-        using Context context = new(DatabaseTypes.SqlServer, GetSqlServerConnectionString(databaseName));
-        await context.Database.EnsureDeletedAsync(testContext.CancellationToken).ConfigureAwait(false);
+    /// <summary>
+    /// Get a SQL Server connection string for a database.
+    /// </summary>
+    /// <param name="initialCatalog">The database name.</param>
+    /// <returns>The connection string.</returns>
+    /// <exception cref="AssertInconclusiveException">The SQL Server tests are turned off.</exception>
+    public static string GetSqlServerConnectionString(string initialCatalog)
+    {
+        return new SqlConnectionStringBuilder(GetConnectionStringSetting(DatabaseTypes.SqlServer))
+        {
+            InitialCatalog = initialCatalog,
+        }.ToString();
     }
 
     /// <summary>
@@ -199,63 +198,35 @@ public static class DatabaseUtils
     /// <summary>
     /// End the test as inconclusive if a database's tests are turned off.
     /// </summary>
-    /// <param name="testContext">The MSTest test context.</param>
     /// <param name="databaseType">The type of database.</param>
     /// <exception cref="AssertInconclusiveException">The database's tests are turned off.</exception>
     /// <remarks>
     /// Call this before an Assert.Throws whose action opens the database. Otherwise the Assert.Throws catches the inconclusive exception as
     /// the wrong exception, and the test fails.
     /// </remarks>
-    public static void AssertDatabaseEnabled(TestContext testContext, string databaseType)
+    public static void AssertDatabaseEnabled(string databaseType)
+    {
+        _ = GetConnectionStringSetting(databaseType);
+    }
+
+    /// <summary>
+    /// Drop the test's SQL Server database if the test used one and passed. A failed test's database is kept, so it can be looked at.
+    /// </summary>
+    /// <param name="testContext">The MSTest test context.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    public static async Task DropSqlServerTestDatabaseAsync(TestContext testContext)
     {
         ArgumentNullException.ThrowIfNull(testContext);
 
-        if (!IsDatabaseEnabled(databaseType))
+        string? connectionString = _sqlServerConnectionString;
+        _sqlServerConnectionString = null;
+
+        if (!string.IsNullOrEmpty(connectionString) && testContext.CurrentTestOutcome == UnitTestOutcome.Passed)
         {
-            Assert.Inconclusive(databaseType == DatabaseTypes.Sqlite ? "The SQLite tests are turned off." : "The SQL Server tests are turned off.");
+            // EnsureDeleted clears the connection pools and closes any open connections before dropping the database.
+            using Context context = new(DatabaseTypes.SqlServer, connectionString);
+            await context.Database.EnsureDeletedAsync(testContext.CancellationToken).ConfigureAwait(false);
         }
-    }
-
-    /// <summary>
-    /// Get a SQLite connection string for a database.
-    /// </summary>
-    /// <param name="dataSource">The path to the database.</param>
-    /// <returns>The connection string.</returns>
-    /// <exception cref="AssertInconclusiveException">The SQLite tests are turned off.</exception>
-    public static string GetSqliteConnectionString(string dataSource)
-    {
-        string? setting = Environment.GetEnvironmentVariable(SqliteConnectionStringVariable);
-
-        if (string.IsNullOrEmpty(setting))
-        {
-            Assert.Inconclusive($"The SQLite tests are turned off.");
-        }
-
-        return new SqliteConnectionStringBuilder(setting)
-        {
-            DataSource = dataSource
-        }.ToString();
-    }
-
-    /// <summary>
-    /// Get a SQL Server connection string for a database.
-    /// </summary>
-    /// <param name="initialCatalog">The database name.</param>
-    /// <returns>The connection string.</returns>
-    /// <exception cref="AssertInconclusiveException">The SQL Server tests are turned off.</exception>
-    public static string GetSqlServerConnectionString(string initialCatalog)
-    {
-        string? setting = Environment.GetEnvironmentVariable(SqlServerConnectionStringVariable);
-
-        if (string.IsNullOrEmpty(setting))
-        {
-            Assert.Inconclusive($"The SQL Server tests are turned off.");
-        }
-
-        return new SqlConnectionStringBuilder(setting)
-        {
-            InitialCatalog = initialCatalog,
-        }.ToString();
     }
 
     /// <summary>
@@ -306,11 +277,12 @@ public static class DatabaseUtils
     #region private methods
 
     /// <summary>
-    /// Check if a database's tests are turned on (its connection string variable is set).
+    /// Get the value of a database's connection string variable, ending the test as inconclusive if the database's tests are turned off.
     /// </summary>
     /// <param name="databaseType">The type of database.</param>
-    /// <returns><see langword="true"/> if the database's tests are turned on, otherwise <see langword="false"/>.</returns>
-    private static bool IsDatabaseEnabled(string databaseType)
+    /// <returns>The value of the variable.</returns>
+    /// <exception cref="AssertInconclusiveException">The database's tests are turned off (its variable is missing or empty).</exception>
+    private static string GetConnectionStringSetting(string databaseType)
     {
         string variable = databaseType switch
         {
@@ -319,7 +291,14 @@ public static class DatabaseUtils
             _ => throw new UnsupportedDatabaseTypeException()
         };
 
-        return !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(variable));
+        string? setting = Environment.GetEnvironmentVariable(variable);
+
+        if (string.IsNullOrEmpty(setting))
+        {
+            Assert.Inconclusive($"The {databaseType} tests are turned off.");
+        }
+
+        return setting;
     }
 
     /// <summary>
@@ -335,13 +314,8 @@ public static class DatabaseUtils
     /// </remarks>
     private static string GetSqlServerTestDatabaseName(TestContext testContext)
     {
-        ArgumentNullException.ThrowIfNull(testContext);
-
         int? dataRowNumber = GetDataRowNumber(testContext);
-
-        return dataRowNumber is null
-            ? $"{SqlServerTestDatabaseNamePrefix}{testContext.TestName}"
-            : $"{SqlServerTestDatabaseNamePrefix}{testContext.TestName}_#{dataRowNumber}";
+        return $"{SqlServerTestDatabaseNamePrefix}{testContext.TestName}{(dataRowNumber is null ? string.Empty : $"_#{dataRowNumber}")}";
     }
 
     /// <summary>

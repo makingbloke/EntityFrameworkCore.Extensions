@@ -413,7 +413,7 @@ public class SqliteNoCaseFunctionsTests
     public async Task NoCaseLike_InvalidEscape_ThrowsSqliteException(string? pattern, string escape)
     {
         // ARRANGE
-        DatabaseUtils.AssertDatabaseEnabled(this._testContext, DatabaseTypes.Sqlite);
+        DatabaseUtils.AssertDatabaseEnabled(DatabaseTypes.Sqlite);
 
         // ACT / ASSERT
         SqliteException exception = await Assert.ThrowsExactlyAsync<SqliteException>(
@@ -489,7 +489,7 @@ public class SqliteNoCaseFunctionsTests
     public async Task NoCaseLike_PatternTooLong_ThrowsSqliteException(string sql, char patternCharacter, int patternLength)
     {
         // ARRANGE
-        DatabaseUtils.AssertDatabaseEnabled(this._testContext, DatabaseTypes.Sqlite);
+        DatabaseUtils.AssertDatabaseEnabled(DatabaseTypes.Sqlite);
         string pattern = new(patternCharacter, patternLength);
 
         // ACT / ASSERT
@@ -628,7 +628,7 @@ public class SqliteNoCaseFunctionsTests
     public async Task NoCaseTrim_OneArgument_ThrowsSqliteException(string functionName)
     {
         // ARRANGE
-        DatabaseUtils.AssertDatabaseEnabled(this._testContext, DatabaseTypes.Sqlite);
+        DatabaseUtils.AssertDatabaseEnabled(DatabaseTypes.Sqlite);
 
         // ACT / ASSERT
         SqliteException exception = await Assert.ThrowsExactlyAsync<SqliteException>(
