@@ -20,7 +20,7 @@ namespace DotDoc.EntityFrameworkCore.Extensions.Tests.CaseInsensitivity;
 /// <remarks>
 /// Each function must keep the interface of the SQLite built-in function it replaces or is based on (argument order, NULL and empty arguments,
 /// results and errors), so it can be used in place of the built-in in the SQL EF Core generates for SQLite. Only the Unicode processing
-/// follows SQL Server, which <see cref="SqliteSqlServerEquivalenceTests"/> checks.
+/// follows SQL Server.
 /// The functions are called through SQL on a real SQLite connection, so the tests also check that they are registered,
 /// that SQL NULL arguments and results are passed correctly, and that an exception in a function becomes a SQLite error.
 /// </remarks>

@@ -18,7 +18,6 @@ namespace DotDoc.EntityFrameworkCore.Extensions.Tests.CaseInsensitivity;
 /// </summary>
 /// <remarks>
 /// Each test checks the SQL EF Core generates, as well as the result, so a test can't pass because EF Core evaluated the method on the client.
-/// <see cref="SqliteSqlServerEquivalenceTests"/> checks the same methods give the same results on SQL Server.
 /// </remarks>
 [TestClass]
 public class SqliteNoCaseTranslatorTests
