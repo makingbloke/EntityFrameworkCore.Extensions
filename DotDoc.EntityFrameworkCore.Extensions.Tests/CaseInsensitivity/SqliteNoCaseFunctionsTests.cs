@@ -62,7 +62,7 @@ public class SqliteNoCaseFunctionsTests
     [TestMethod]
     [DataRow("SELECT instr('ÉCOLE', 'école')", $"SELECT {SqliteUnicodeFunctionNames.NoCaseInstrFunction}('ÉCOLE', 'école')", "0", "1", DisplayName = "NonAsciiCase nocase_instr")]
     [DataRow("SELECT 'École' LIKE 'éc%'", $"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}('éc%', 'École')", "0", "1", DisplayName = "NonAsciiCase nocase_like")]
-    [DataRow("SELECT 'École' LIKE 'éc!%' ESCAPE '!'", $"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}('éc!%', 'École', '!')", "0", "0", DisplayName = "NonAsciiCase nocase_like with an escape character")]
+    [DataRow("SELECT 'École' LIKE 'éc%' ESCAPE '!'", $"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}('éc%', 'École', '!')", "0", "1", DisplayName = "NonAsciiCase nocase_like with an escape character")]
     [DataRow("SELECT 'École%' LIKE 'éCOLE!%' ESCAPE '!'", $"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}('éCOLE!%', 'École%', '!')", "0", "1", DisplayName = "NonAsciiCase nocase_like with an escaped wildcard")]
     [DataRow("SELECT ltrim('ÉéabcéÉ', 'é')", $"SELECT {SqliteUnicodeFunctionNames.NoCaseLTrimFunction}('ÉéabcéÉ', 'é')", "ÉéabcéÉ", "abcéÉ", DisplayName = "NonAsciiCase nocase_ltrim")]
     [DataRow("SELECT replace('ÉaA', 'é', 'x')", $"SELECT {SqliteUnicodeFunctionNames.NoCaseReplaceFunction}('ÉaA', 'é', 'x')", "ÉaA", "xaA", DisplayName = "NonAsciiCase nocase_replace")]
@@ -413,6 +413,7 @@ public class SqliteNoCaseFunctionsTests
     public async Task NoCaseLike_InvalidEscape_ThrowsSqliteException(string? pattern, string escape)
     {
         // ARRANGE
+        DatabaseUtils.AssertDatabaseEnabled(this._testContext, DatabaseTypes.Sqlite);
 
         // ACT / ASSERT
         SqliteException exception = await Assert.ThrowsExactlyAsync<SqliteException>(
@@ -437,7 +438,11 @@ public class SqliteNoCaseFunctionsTests
         string value = new('a', 200);
 
         // ACT
-        bool? result = await this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", useNoCaseReplacement: true, pattern, value).ConfigureAwait(false);
+        // nocase_like can't see the test's cancellation token, so the query runs on another thread and the wait observes the token, which the
+        // timeout cancels. A slow match then fails the test rather than hanging the run.
+        bool? result = await Task.Run(() => this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", useNoCaseReplacement: true, pattern, value), this._testContext.CancellationToken)
+            .WaitAsync(this._testContext.CancellationToken)
+            .ConfigureAwait(false);
 
         // ASSERT
         Assert.IsFalse(result, "Invalid result");
@@ -456,7 +461,11 @@ public class SqliteNoCaseFunctionsTests
         string value = new('a', 50_000);
 
         // ACT
-        bool? result = await this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", useNoCaseReplacement: true, pattern, value).ConfigureAwait(false);
+        // nocase_like can't see the test's cancellation token, so the query runs on another thread and the wait observes the token, which the
+        // timeout cancels. A slow match then fails the test rather than hanging the run.
+        bool? result = await Task.Run(() => this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", useNoCaseReplacement: true, pattern, value), this._testContext.CancellationToken)
+            .WaitAsync(this._testContext.CancellationToken)
+            .ConfigureAwait(false);
 
         // ASSERT
         Assert.IsTrue(result, "Invalid result");
@@ -480,6 +489,7 @@ public class SqliteNoCaseFunctionsTests
     public async Task NoCaseLike_PatternTooLong_ThrowsSqliteException(string sql, char patternCharacter, int patternLength)
     {
         // ARRANGE
+        DatabaseUtils.AssertDatabaseEnabled(this._testContext, DatabaseTypes.Sqlite);
         string pattern = new(patternCharacter, patternLength);
 
         // ACT / ASSERT
@@ -618,6 +628,7 @@ public class SqliteNoCaseFunctionsTests
     public async Task NoCaseTrim_OneArgument_ThrowsSqliteException(string functionName)
     {
         // ARRANGE
+        DatabaseUtils.AssertDatabaseEnabled(this._testContext, DatabaseTypes.Sqlite);
 
         // ACT / ASSERT
         SqliteException exception = await Assert.ThrowsExactlyAsync<SqliteException>(

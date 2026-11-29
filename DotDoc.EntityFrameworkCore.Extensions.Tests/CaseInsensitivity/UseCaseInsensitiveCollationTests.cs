@@ -85,27 +85,21 @@ public class UseCaseInsensitiveCollationTests
     /// Test UseCaseInsensitiveCollation with an unsupported database type.
     /// </summary>
     /// <param name="databaseType">The database type.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The exception is thrown when the model is built, so no database is needed.</remarks>
     [TestMethod]
     [DataRow(null, DisplayName = "UnsupportedDatabaseType Null")]
     [DataRow("", DisplayName = "UnsupportedDatabaseType Empty")]
     [DataRow("Invalid", DisplayName = "UnsupportedDatabaseType Invalid")]
-    public async Task UseCaseInsensitiveCollation_UnsupportedDatabaseType_ThrowsUnsupportedDatabaseTypeException(string databaseType)
+    public void UseCaseInsensitiveCollation_UnsupportedDatabaseType_ThrowsUnsupportedDatabaseTypeException(string databaseType)
     {
         // ARRANGE
+        using Context context = new(
+            DatabaseTypes.Sqlite,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite),
+            customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(databaseType));
 
         // ACT / ASSERT
-        await Assert.ThrowsExactlyAsync<UnsupportedDatabaseTypeException>(
-            async () =>
-            {
-                using Context context = await DatabaseUtils.OpenDatabaseAsync(
-                    this._testContext,
-                    DatabaseTypes.Sqlite,
-                    customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(databaseType))
-                    .ConfigureAwait(false);
-            },
-            "Unexpected exception")
-            .ConfigureAwait(false);
+        Assert.ThrowsExactly<UnsupportedDatabaseTypeException>(() => context.Model, "Unexpected exception");
     }
 
     /// <summary>

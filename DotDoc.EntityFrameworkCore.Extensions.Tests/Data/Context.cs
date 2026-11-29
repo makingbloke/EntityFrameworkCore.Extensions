@@ -35,6 +35,11 @@ public class Context : DbContext
     /// </summary>
     private readonly Action<ModelConfigurationBuilder>? _customConventionActions;
 
+    /// <summary>
+    /// Whether the context calls UseFreeTextSearchExtensions.
+    /// </summary>
+    private readonly bool _useFreeTextSearch;
+
     #endregion private fields
 
     #region public constructors
@@ -47,12 +52,17 @@ public class Context : DbContext
     /// <param name="customConfigurationActions">Custom Configuration Actions (optional).</param>
     /// <param name="customModelCreationActions">Custom Model Creation Actions (optional).</param>
     /// <param name="customConventionActions">Custom Convention Actions, for model-wide configuration such as DefaultTypeMapping (optional).</param>
+    /// <param name="useFreeTextSearch">
+    /// Whether the context calls UseFreeTextSearchExtensions (default false). It's off unless a test needs it, as on SQLite it installs the
+    /// custom query generator, which would hide a feature that stopped installing what it needs itself.
+    /// </param>
     public Context(
         string databaseType,
         string connectionString,
         Action<DbContextOptionsBuilder>? customConfigurationActions = null,
         Action<ModelBuilder>? customModelCreationActions = null,
-        Action<ModelConfigurationBuilder>? customConventionActions = null)
+        Action<ModelConfigurationBuilder>? customConventionActions = null,
+        bool useFreeTextSearch = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(databaseType);
         ArgumentException.ThrowIfNullOrEmpty(connectionString);
@@ -61,6 +71,7 @@ public class Context : DbContext
         this._customConfigurationActions = customConfigurationActions;
         this._customModelCreationActions = customModelCreationActions;
         this._customConventionActions = customConventionActions;
+        this._useFreeTextSearch = useFreeTextSearch;
 
         this.DatabaseType = databaseType;
     }
@@ -105,7 +116,7 @@ public class Context : DbContext
     public DbSet<TestTable2> TestTable2 { get; set; }
 
     /// <summary>
-    /// Gets or sets the Test Table 3 <see cref="Model.GuidTable"/>.
+    /// Gets or sets the GUID Table <see cref="Model.GuidTable"/>.
     /// </summary>
     public DbSet<GuidTable> GuidTable { get; set; }
 
@@ -145,7 +156,10 @@ public class Context : DbContext
                 throw new UnsupportedDatabaseTypeException();
         }
 
-        optionsBuilder.UseFreeTextSearchExtensions();
+        if (this._useFreeTextSearch)
+        {
+            optionsBuilder.UseFreeTextSearchExtensions();
+        }
 
         this._customConfigurationActions?.Invoke(optionsBuilder);
     }

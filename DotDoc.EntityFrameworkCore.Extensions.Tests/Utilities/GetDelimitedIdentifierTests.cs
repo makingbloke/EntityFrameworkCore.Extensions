@@ -17,28 +17,6 @@ namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Utilities;
 [TestClass]
 public class GetDelimitedIdentifierTests
 {
-    #region private fields
-
-    /// <summary>
-    /// The MSTest <see cref="TestContext"/> for the current test.
-    /// </summary>
-    private readonly TestContext _testContext;
-
-    #endregion private fields
-
-    #region public constructors
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetDelimitedIdentifierTests"/> class.
-    /// </summary>
-    /// <param name="testContext">The MSTest test context.</param>
-    public GetDelimitedIdentifierTests(TestContext testContext)
-    {
-        this._testContext = testContext;
-    }
-
-    #endregion public constructors
-
     #region GetDelimitedIdentifier tests
 
     /// <summary>
@@ -59,19 +37,18 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="name">The identifier to delimit.</param>
     /// <param name="exceptionType">Type of exception raised.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NameWithInvalidName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NameWithInvalidName Empty")]
     [DataRow(" ", typeof(ArgumentException), DisplayName = "NameWithInvalidName Whitespace")]
-    public async Task GetDelimitedIdentifier_NameWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
+    public void GetDelimitedIdentifier_NameWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
         Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(name), "Unexpected exception");
-        Assert.IsInstanceOfType(e, exceptionType, "Unexpected exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
     /// <summary>
@@ -79,14 +56,13 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="databaseType">The database type.</param>
     /// <param name="expected">The expected delimited identifier.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, @"""TestTable1""", DisplayName = $"Name {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, "[TestTable1]", DisplayName = $"Name {DatabaseTypes.SqlServer}")]
-    public async Task GetDelimitedIdentifier_Name_ReturnsDelimitedIdentifier(string databaseType, string expected)
+    public void GetDelimitedIdentifier_Name_ReturnsDelimitedIdentifier(string databaseType, string expected)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
         string name = "TestTable1";
 
         // ACT
@@ -101,14 +77,13 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="databaseType">The database type.</param>
     /// <param name="expected">The expected delimited identifier.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, @"""Foo""""Bar]Baz""", DisplayName = $"NameWithSpecialCharacters {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, @"[Foo""Bar]]Baz]", DisplayName = $"NameWithSpecialCharacters {DatabaseTypes.SqlServer}")]
-    public async Task GetDelimitedIdentifier_NameWithSpecialCharacters_EscapesThem(string databaseType, string expected)
+    public void GetDelimitedIdentifier_NameWithSpecialCharacters_EscapesThem(string databaseType, string expected)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
         string name = @"Foo""Bar]Baz";
 
         // ACT
@@ -136,19 +111,18 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="name">The identifier to delimit.</param>
     /// <param name="exceptionType">Type of exception raised.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NameSchemaWithInvalidName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NameSchemaWithInvalidName Empty")]
     [DataRow(" ", typeof(ArgumentException), DisplayName = "NameSchemaWithInvalidName Whitespace")]
-    public async Task GetDelimitedIdentifier_NameSchemaWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
+    public void GetDelimitedIdentifier_NameSchemaWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
         Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(name, "Schema"), "Unexpected exception");
-        Assert.IsInstanceOfType(e, exceptionType, "Unexpected exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
     /// <summary>
@@ -156,14 +130,13 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="databaseType">The database type.</param>
     /// <param name="expected">The expected delimited identifier (SQLite ignores schema argument).</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, @"""TestTable1""", DisplayName = $"NameSchema {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, "[TestSchema].[TestTable1]", DisplayName = $"NameSchema {DatabaseTypes.SqlServer}")]
-    public async Task GetDelimitedIdentifier_NameSchema_ReturnsDelimitedIdentifierWithSchema(string databaseType, string expected)
+    public void GetDelimitedIdentifier_NameSchema_ReturnsDelimitedIdentifierWithSchema(string databaseType, string expected)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
         string name = "TestTable1";
         string schema = "TestSchema";
 
@@ -179,7 +152,6 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="databaseType">The database type.</param>
     /// <param name="schema">The schema of the identifier.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, null, DisplayName = "NameSchemaWithNoSchema Sqlite - Null")]
     [DataRow(DatabaseTypes.Sqlite, "", DisplayName = "NameSchemaWithNoSchema Sqlite - Empty")]
@@ -187,10 +159,10 @@ public class GetDelimitedIdentifierTests
     [DataRow(DatabaseTypes.SqlServer, null, DisplayName = "NameSchemaWithNoSchema SqlServer - Null")]
     [DataRow(DatabaseTypes.SqlServer, "", DisplayName = "NameSchemaWithNoSchema SqlServer - Empty")]
     [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = "NameSchemaWithNoSchema SqlServer - Whitespace")]
-    public async Task GetDelimitedIdentifier_NameSchemaWithNoSchema_IgnoresSchema(string databaseType, string schema)
+    public void GetDelimitedIdentifier_NameSchemaWithNoSchema_IgnoresSchema(string databaseType, string schema)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
         string name = "TestTable1";
 
         string expected = context.Database.GetDelimitedIdentifier(name);
@@ -219,12 +191,11 @@ public class GetDelimitedIdentifierTests
     /// <summary>
     /// Test GetDelimitedIdentifier(builder, name) with a Null StringBuilder builder parameter.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
-    public async Task GetDelimitedIdentifier_BuilderNameWithNullBuilder_ThrowsArgumentNullException()
+    public void GetDelimitedIdentifier_BuilderNameWithNullBuilder_ThrowsArgumentNullException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
         StringBuilder builder = null!;
 
         // ACT / ASSERT
@@ -236,34 +207,32 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="name">The identifier to delimit.</param>
     /// <param name="exceptionType">Type of exception raised.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "BuilderNameWithInvalidName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "BuilderNameWithInvalidName Empty")]
     [DataRow(" ", typeof(ArgumentException), DisplayName = "BuilderNameWithInvalidName Whitespace")]
-    public async Task GetDelimitedIdentifier_BuilderNameWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
+    public void GetDelimitedIdentifier_BuilderNameWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
         StringBuilder builder = new();
 
         // ACT / ASSERT
         Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(builder, name), "Unexpected exception");
-        Assert.IsInstanceOfType(e, exceptionType, "Unexpected exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
     /// <summary>
     /// Test GetDelimitedIdentifier(builder, name) appends the correctly delimited identifier to any existing content.
     /// </summary>
     /// <param name="databaseType">The database type.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"BuilderName {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"BuilderName {DatabaseTypes.SqlServer}")]
-    public async Task GetDelimitedIdentifier_BuilderName_AppendsDelimitedIdentifier(string databaseType)
+    public void GetDelimitedIdentifier_BuilderName_AppendsDelimitedIdentifier(string databaseType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
         string name = "TestTable1";
 
         string expected = $"Prefix{context.Database.GetDelimitedIdentifier(name)}";
@@ -293,12 +262,11 @@ public class GetDelimitedIdentifierTests
     /// <summary>
     /// Test GetDelimitedIdentifier(builder, name, schema) with a Null StringBuilder builder parameter.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
-    public async Task GetDelimitedIdentifier_BuilderNameSchemaWithNullBuilder_ThrowsArgumentNullException()
+    public void GetDelimitedIdentifier_BuilderNameSchemaWithNullBuilder_ThrowsArgumentNullException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
         StringBuilder builder = null!;
 
         // ACT / ASSERT
@@ -310,34 +278,32 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="name">The identifier to delimit.</param>
     /// <param name="exceptionType">Type of exception raised.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "BuilderNameSchemaWithInvalidName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "BuilderNameSchemaWithInvalidName Empty")]
     [DataRow(" ", typeof(ArgumentException), DisplayName = "BuilderNameSchemaWithInvalidName Whitespace")]
-    public async Task GetDelimitedIdentifier_BuilderNameSchemaWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
+    public void GetDelimitedIdentifier_BuilderNameSchemaWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
         StringBuilder builder = new();
 
         // ACT / ASSERT
         Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(builder, name, "Schema"), "Unexpected exception");
-        Assert.IsInstanceOfType(e, exceptionType, "Unexpected exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
     /// <summary>
     /// Test GetDelimitedIdentifier(builder, name, schema) appends the correctly delimited identifier including the schema to any existing content.
     /// </summary>
     /// <param name="databaseType">The database type.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"BuilderNameSchema {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"BuilderNameSchema {DatabaseTypes.SqlServer}")]
-    public async Task GetDelimitedIdentifier_BuilderNameSchema_AppendsDelimitedIdentifierWithSchema(string databaseType)
+    public void GetDelimitedIdentifier_BuilderNameSchema_AppendsDelimitedIdentifierWithSchema(string databaseType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
         string name = "TestTable1";
         string schema = "TestSchema";
 
@@ -356,7 +322,6 @@ public class GetDelimitedIdentifierTests
     /// </summary>
     /// <param name="databaseType">The database type.</param>
     /// <param name="schema">The schema of the identifier.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, null, DisplayName = "BuilderNameSchemaWithNoSchema Sqlite - Null")]
     [DataRow(DatabaseTypes.Sqlite, "", DisplayName = "BuilderNameSchemaWithNoSchema Sqlite - Empty")]
@@ -364,10 +329,10 @@ public class GetDelimitedIdentifierTests
     [DataRow(DatabaseTypes.SqlServer, null, DisplayName = "BuilderNameSchemaWithNoSchema SqlServer - Null")]
     [DataRow(DatabaseTypes.SqlServer, "", DisplayName = "BuilderNameSchemaWithNoSchema SqlServer - Empty")]
     [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = "BuilderNameSchemaWithNoSchema SqlServer - Whitespace")]
-    public async Task GetDelimitedIdentifier_BuilderNameSchemaWithNoSchema_IgnoresSchema(string databaseType, string schema)
+    public void GetDelimitedIdentifier_BuilderNameSchemaWithNoSchema_IgnoresSchema(string databaseType, string schema)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
         string name = "TestTable1";
 
         StringBuilder expectedBuilder = new("Prefix");

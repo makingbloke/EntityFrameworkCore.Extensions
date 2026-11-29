@@ -265,7 +265,7 @@ public class SqlDialectTests
 
         // ACT / ASSERT
         Exception e = Assert.Throws<Exception>(() => dialect.Analyse(sql), "Unexpected exception");
-        Assert.IsInstanceOfType(e, exceptionType, "Invalid exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 
     /// <summary>
@@ -368,7 +368,7 @@ public class SqlDialectTests
     [DataRow("SELECT TOP 5 * FROM T ORDER BY a", DisplayName = "SqlServerTop TOP")]
     [DataRow("SELECT ALL TOP (5) * FROM T", DisplayName = "SqlServerTop ALL TOP")]
     [DataRow("SELECT TOP (5) WITH TIES * FROM T ORDER BY a", DisplayName = "SqlServerTop TOP WITH TIES")]
-    public void BuildCountSqlAndBuildPagedSql_SqlServerTop_ThrowsNotSupportedException(string sql)
+    public void BuildPagedSql_SqlServerTop_ThrowsNotSupportedException(string sql)
     {
         // ARRANGE
         SqlDialect dialect = SqlDialect.For(DatabaseTypes.SqlServer);

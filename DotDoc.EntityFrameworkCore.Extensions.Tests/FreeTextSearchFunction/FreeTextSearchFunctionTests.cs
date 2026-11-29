@@ -80,28 +80,24 @@ public class FreeTextSearchFunctionTests
     /// </summary>
     /// <param name="tableName">The stemming table name.</param>
     /// <param name="exceptionType">The type of exception raised.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The exception is thrown when the model is built, so no database is needed.</remarks>
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyTableName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NullOrEmptyTableName Empty")]
-    public async Task SetStemmingTable_NullOrEmptyTableName_ThrowsArgumentException(string tableName, Type exceptionType)
+    public void SetStemmingTable_NullOrEmptyTableName_ThrowsArgumentException(string tableName, Type exceptionType)
     {
-        // ARRANGE / ACT / ASSERT
-        Exception e = await Assert.ThrowsAsync<Exception>(
-            async () =>
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.Sqlite,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite),
+            customModelCreationActions: modelBuilder =>
             {
-                using Context context = await DatabaseUtils.OpenDatabaseAsync(
-                    this._testContext,
-                    databaseType: DatabaseTypes.Sqlite,
-                    customModelCreationActions: modelBuilder =>
-                    {
-                        modelBuilder.SharedTypeEntity<FreeText>(Context.TestFreeTextTableName)
-                            .SetStemmingTable(tableName);
-                    })
-                    .ConfigureAwait(false);
-            },
-            "Unexpected exception")
-            .ConfigureAwait(false);
+                modelBuilder.SharedTypeEntity<FreeText>(Context.TestFreeTextTableName)
+                    .SetStemmingTable(tableName);
+            });
+
+        // ACT / ASSERT
+        Exception e = Assert.Throws<Exception>(() => context.Model, "Unexpected exception");
 
         Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
@@ -130,7 +126,7 @@ public class FreeTextSearchFunctionTests
     [TestMethod]
     public async Task GetStemmingTable_StemmingTableSet_ReturnsTableName()
     {
-        // ARRANGE / ACT (SetStemming is called in CreateDatabase).
+        // ARRANGE / ACT (SetStemmingTable is called in Context.OnModelCreating).
         using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
 
         IEntityType entityType = context.Model.FindEntityType(Context.TestFreeTextTableName)!;
@@ -158,6 +154,7 @@ public class FreeTextSearchFunctionTests
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType: DatabaseTypes.Sqlite,
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.SharedTypeEntity<FreeText>(tableName)
@@ -197,6 +194,7 @@ public class FreeTextSearchFunctionTests
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType: DatabaseTypes.Sqlite,
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.SharedTypeEntity<FreeText>(Context.TestFreeTextTableName)
@@ -234,7 +232,7 @@ public class FreeTextSearchFunctionTests
     public async Task FreeTextSearch_FreeText_ReturnsMatchingRows(string databaseType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType, useFreeTextSearch: true).ConfigureAwait(false);
 
         int count = 1;
         string value = "Apple";
@@ -267,7 +265,7 @@ public class FreeTextSearchFunctionTests
     public async Task FreeTextSearch_UseStemming_ReturnsMatchingRows(string databaseType, bool useStemming)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType, useFreeTextSearch: true).ConfigureAwait(false);
 
         int count = useStemming ? 1 : 0;
         string value = "Apple";
@@ -301,7 +299,7 @@ public class FreeTextSearchFunctionTests
     public async Task FreeTextSearch_LanguageTerm_ReturnsMatchingRows(string databaseType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType, useFreeTextSearch: true).ConfigureAwait(false);
 
         int count = 1;
         string value = "Apple";
@@ -334,7 +332,7 @@ public class FreeTextSearchFunctionTests
     public async Task FreeTextSearch_UseStemmingAndLanguageTerm_ReturnsMatchingRows(string databaseType, bool useStemming)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType, useFreeTextSearch: true).ConfigureAwait(false);
 
         int count = useStemming ? 1 : 0;
         string value = "Apple";
@@ -404,7 +402,7 @@ public class FreeTextSearchFunctionTests
     public void FreeTextSearch_SqlServerOverloads_UseContainsOrFreeText(string expectedFunction, bool? useStemming, int? languageTerm)
     {
         // ARRANGE
-        using Context context = new(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy");
+        using Context context = new(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", useFreeTextSearch: true);
 
         string searchValue = "Apple";
 
@@ -449,7 +447,7 @@ public class FreeTextSearchFunctionTests
     public async Task FreeTextSearch_SqliteSecondUseStemming_IsIgnored(bool firstUseStemming, bool secondUseStemming, int expectedCount)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite, useFreeTextSearch: true).ConfigureAwait(false);
 
         string value = "Apple";
 
@@ -483,7 +481,7 @@ public class FreeTextSearchFunctionTests
     public void FreeTextSearch_WithOtherTranslations_TranslatesAll(string databaseType, string connectionString, string expectedContainsSql)
     {
         // ARRANGE
-        using Context context = new(databaseType, connectionString);
+        using Context context = new(databaseType, connectionString, useFreeTextSearch: true);
 
         // ACT
         string containsSql = context.TestTable1.Where(e => e.TestField.Contains("Test")).ToQueryString();
@@ -516,6 +514,7 @@ public class FreeTextSearchFunctionTests
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType: DatabaseTypes.Sqlite,
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.SharedTypeEntity<Dictionary<string, object>>(propertyBagTableName, builder =>
@@ -563,7 +562,7 @@ public class FreeTextSearchFunctionTests
     {
         // ARRANGE
         CancellationToken cancellationToken = this._testContext.CancellationToken;
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite, useFreeTextSearch: true).ConfigureAwait(false);
 
         await DatabaseUtils.CreateTestFreeTextTableEntryAsync(context, "Apple", cancellationToken).ConfigureAwait(false);
         context.ChangeTracker.Clear();
@@ -604,7 +603,7 @@ public class FreeTextSearchFunctionTests
     {
         // ARRANGE
         CancellationToken cancellationToken = this._testContext.CancellationToken;
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite, useFreeTextSearch: true).ConfigureAwait(false);
 
         await DatabaseUtils.CreateTestFreeTextTableEntryAsync(context, "Apple", cancellationToken).ConfigureAwait(false);
         context.ChangeTracker.Clear();
@@ -638,7 +637,7 @@ public class FreeTextSearchFunctionTests
     {
         // ARRANGE
         CancellationToken cancellationToken = this._testContext.CancellationToken;
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite, useFreeTextSearch: true).ConfigureAwait(false);
 
         await DatabaseUtils.CreateTestFreeTextTableEntryAsync(context, "Apple", cancellationToken).ConfigureAwait(false);
         context.ChangeTracker.Clear();
@@ -676,6 +675,7 @@ public class FreeTextSearchFunctionTests
         using Context context = new(
             DatabaseTypes.Sqlite,
             "Data Source=:memory:",
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.SharedTypeEntity<FreeText>(tableName)
@@ -713,6 +713,7 @@ public class FreeTextSearchFunctionTests
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType: DatabaseTypes.Sqlite,
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.SharedTypeEntity<FreeText>(Context.TestFreeTextTableName)
@@ -769,6 +770,7 @@ INSERT INTO {stemmingTableName} ({nameof(FreeText.FreeTextField)}) VALUES ('Appl
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType: DatabaseTypes.Sqlite,
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.Entity<UnsharedFreeText>()
@@ -831,7 +833,7 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
     {
         // ARRANGE
         CancellationToken cancellationToken = this._testContext.CancellationToken;
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite, useFreeTextSearch: true).ConfigureAwait(false);
 
         await DatabaseUtils.CreateTestFreeTextTableEntryAsync(context, "Apple", cancellationToken).ConfigureAwait(false);
         context.ChangeTracker.Clear();
@@ -897,6 +899,7 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType: DatabaseTypes.Sqlite,
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.Entity<FreeTextBase>()
@@ -951,6 +954,7 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType: DatabaseTypes.Sqlite,
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 EntityTypeBuilder<FreeTextWithPart> builder = modelBuilder.Entity<FreeTextWithPart>()
@@ -998,6 +1002,7 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
         using Context context = new(
             DatabaseTypes.Sqlite,
             "Data Source=:memory:",
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.Entity<FreeTextBase>()
@@ -1030,6 +1035,7 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
         using Context context = new(
             DatabaseTypes.Sqlite,
             "Data Source=:memory:",
+            useFreeTextSearch: true,
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.Entity<FreeTextBase>()
@@ -1067,7 +1073,7 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
     public void FreeTextSearch_NonConstantArgument_ThrowsInvalidOperationException(string databaseType, string connectionString, string argumentName)
     {
         // ARRANGE
-        using Context context = new(databaseType, connectionString);
+        using Context context = new(databaseType, connectionString, useFreeTextSearch: true);
 
         IQueryable<FreeText> query = argumentName == "useStemming"
             ? context.TestFreeText.Where(e => EF.Functions.FreeTextSearch(e.FreeTextField!, "Apple", e.Id > 1))

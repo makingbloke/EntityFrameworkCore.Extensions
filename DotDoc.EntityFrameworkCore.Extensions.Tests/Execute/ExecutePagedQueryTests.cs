@@ -114,7 +114,7 @@ public class ExecutePagedQueryTests
 
         // ACT / ASSERT
         Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
-        Assert.IsInstanceOfType(e, exceptionType, "Invalid exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public class ExecutePagedQueryTests
         long pageSize = 1;
 
         // ACT / ASSERT
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
     }
 
     /// <summary>
@@ -150,7 +150,7 @@ public class ExecutePagedQueryTests
         long pageSize = 1;
 
         // ACT / ASSERT
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
     }
 
     /// <summary>
@@ -170,7 +170,7 @@ public class ExecutePagedQueryTests
         long page = 0;
 
         // ACT / ASSERT
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
     }
 
     /// <summary>
@@ -190,7 +190,7 @@ public class ExecutePagedQueryTests
         long page = 0;
 
         // ACT / ASSERT
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
     }
 
     /// <summary>
@@ -232,7 +232,7 @@ public class ExecutePagedQueryTests
     }
 
     /// <summary>
-    /// Test ExecutePagedQueryAsyncwith a String Sql parameter.
+    /// Test ExecutePagedQueryAsync with a String Sql parameter.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -303,39 +303,6 @@ public class ExecutePagedQueryTests
         {
             Assert.AreEqual(recordCount - (page * pageSize) - i, pageResult.Result[i].Id, $"invalid Id[{i}]");
         }
-    }
-
-    /// <summary>
-    /// Test ExecutePagedQueryAsync handling of page number being greater than the total number of pages.
-    /// The page number should be reduced to the last one.
-    /// </summary>
-    /// <param name="databaseType">Database type.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"PageAfterLast {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"PageAfterLast {DatabaseTypes.SqlServer}")]
-    public async Task ExecutePagedQueryAsync_PageAfterLast_ReducesPageToLast(string databaseType)
-    {
-        // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
-
-        int recordCount = 20;
-        string sql = $"SELECT * FROM TestTable1 WHERE ID <= {recordCount}";
-        long page = 999;
-        long pageSize = 5;
-
-        string value = "TestValue";
-
-        await DatabaseUtils.CreateTestTableEntriesAsync(context, value, recordCount, this._testContext.CancellationToken).ConfigureAwait(false);
-
-        // 20 records at 5 per page is 4 pages, so the last page is 3.
-        long expectedPage = 3;
-
-        // ACT
-        PagedQueryResult<TestTable1> pageResult = await context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken).ConfigureAwait(false);
-
-        // ASSERT
-        Assert.AreEqual(expectedPage, pageResult.Page, "Invalid page");
     }
 
     /// <summary>
@@ -471,7 +438,7 @@ public class ExecutePagedQueryTests
 
         // ACT / ASSERT
         Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
-        Assert.IsInstanceOfType(e, exceptionType, "Invalid exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 
     /// <summary>
@@ -553,14 +520,16 @@ public class ExecutePagedQueryTests
     }
 
     /// <summary>
-    /// Test ExecutePagedQueryAsync returns the rows of the last page when the page number is greater than the total number of pages.
+    /// Test ExecutePagedQueryAsync reduces the page number to the last page, and returns that page's rows, when the page number is greater than
+    /// the total number of pages.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>22 records at 5 per page is 5 pages, so the last page is 4, with 2 rows.</remarks>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"PageAfterLast {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"PageAfterLast {DatabaseTypes.SqlServer}")]
-    public async Task ExecutePagedQueryAsync_PageAfterLast_ReturnsLastPageRows(string databaseType)
+    public async Task ExecutePagedQueryAsync_PageAfterLast_ReturnsLastPage(string databaseType)
     {
         // ARRANGE
         using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
@@ -577,6 +546,7 @@ public class ExecutePagedQueryTests
 
         // ASSERT
         Assert.AreEqual(4, result.Page, "Invalid page");
+        Assert.AreEqual(recordCount, result.RecordCount, "Invalid record count");
         Assert.AreEqual(5, result.PageCount, "Invalid page count");
         Assert.AreEqual("21,22", string.Join(",", result.Result.Select(r => r.Id)), "Invalid Ids");
     }

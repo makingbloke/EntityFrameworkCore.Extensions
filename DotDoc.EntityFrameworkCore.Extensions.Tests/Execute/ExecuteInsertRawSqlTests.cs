@@ -12,10 +12,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Execute;
 
 /// <summary>
-/// Tests for ExecuteInsert extensions.
+/// Tests for the raw SQL ExecuteInsert extensions on DatabaseFacade (the LINQ ExecuteInsert extensions are tested in
+/// <see cref="ExecuteUpdate.ExecuteInsertTests"/>).
 /// </summary>
 [TestClass]
-public class ExecuteInsertTests
+public class ExecuteInsertRawSqlTests
 {
     #region private fields
 
@@ -29,10 +30,10 @@ public class ExecuteInsertTests
     #region public constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ExecuteInsertTests"/> class.
+    /// Initializes a new instance of the <see cref="ExecuteInsertRawSqlTests"/> class.
     /// </summary>
     /// <param name="testContext">The MSTest test context.</param>
-    public ExecuteInsertTests(TestContext testContext)
+    public ExecuteInsertRawSqlTests(TestContext testContext)
     {
         this._testContext = testContext;
     }
@@ -105,7 +106,7 @@ public class ExecuteInsertTests
 
         // ACT / ASSERT
         Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteInsertAsync<long>(sql, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
-        Assert.IsInstanceOfType(e, exceptionType, "Invalid exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 
     /// <summary>
@@ -241,6 +242,9 @@ public class ExecuteInsertTests
     {
         // ARRANGE
         using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+
+        // Open the connection first, so both inserts run on the same connection without relying on connection pooling to reuse it.
+        await context.Database.OpenConnectionAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         long existingId = await context.Database.ExecuteInsertAsync<long>("INSERT INTO TestTable1 (TestField) VALUES ({0})", this._testContext.CancellationToken, "Existing").ConfigureAwait(false);
         int rowCount = await context.TestTable1.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);

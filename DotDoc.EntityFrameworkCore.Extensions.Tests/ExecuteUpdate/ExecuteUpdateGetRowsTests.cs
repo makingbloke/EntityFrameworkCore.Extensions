@@ -145,6 +145,15 @@ public class ExecuteUpdateGetRowsTests
 
             id++;
         }
+
+        List<TestTable1> storedRows = await context.TestTable1
+            .AsNoTracking()
+            .ToListAsync(this._testContext.CancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.HasCount((count + 1) * 10, storedRows, "Unexpected number of rows in the table");
+        Assert.IsTrue(storedRows.Where(r => r.Id >= startId && r.Id < endId).All(r => r.TestField == updatedValue), "Matching rows have not been updated in the table");
+        Assert.IsTrue(storedRows.Where(r => r.Id < startId || r.Id >= endId).All(r => r.TestField == originalValue), "Rows outside the query have been updated");
     }
 
     /// <summary>

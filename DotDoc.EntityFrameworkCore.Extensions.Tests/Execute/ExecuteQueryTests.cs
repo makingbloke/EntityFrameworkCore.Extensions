@@ -103,7 +103,7 @@ public class ExecuteQueryTests
 
         // ACT / ASSERT
         Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteQueryAsync<TestTable1>(sql, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
-        Assert.IsInstanceOfType(e, exceptionType, "Invalid exception type");
+        Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 
     /// <summary>

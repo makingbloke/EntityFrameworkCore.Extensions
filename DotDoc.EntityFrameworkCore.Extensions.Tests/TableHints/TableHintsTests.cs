@@ -62,22 +62,18 @@ public class TableHintsTests
     /// <summary>
     /// Test UseTableHintExtensions with an unsupported database type (only SQL Server is currently supported).
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The exception is thrown when the context is configured, so no database is needed.</remarks>
     [TestMethod]
-    public async Task UseTableHintExtensions_Sqlite_ThrowsUnsupportedDatabaseTypeException()
+    public void UseTableHintExtensions_Sqlite_ThrowsUnsupportedDatabaseTypeException()
     {
-        // ARRANGE / ACT / ASSERT
-        await Assert.ThrowsExactlyAsync<UnsupportedDatabaseTypeException>(
-            async () =>
-            {
-                using Context context = await DatabaseUtils.OpenDatabaseAsync(
-                    this._testContext,
-                    DatabaseTypes.Sqlite,
-                    customConfigurationActions: optionsBuilder => optionsBuilder.UseTableHintExtensions())
-                    .ConfigureAwait(false);
-            },
-            "Unexpected exception")
-            .ConfigureAwait(false);
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.Sqlite,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite),
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        // ACT / ASSERT
+        Assert.ThrowsExactly<UnsupportedDatabaseTypeException>(() => context.Model, "Unexpected exception");
     }
 
     #endregion UseTableHintExtensions tests
@@ -87,16 +83,14 @@ public class TableHintsTests
     /// <summary>
     /// Test WithTableHints with an empty Table Hint IEnumerable for an entity type.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
-    public async Task WithTableHints_EmptyTableHints_ThrowsArgumentException()
+    public void WithTableHints_EmptyTableHints_ThrowsArgumentException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
+        using Context context = new(
             DatabaseTypes.SqlServer,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseTableHintExtensions())
-            .ConfigureAwait(false);
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         // ACT / ASSERT
         Assert.ThrowsExactly<ArgumentException>(() => context.TestTable1.WithTableHints(tableHints => tableHints.For<TestTable1>()), "Unexpected exception");
@@ -105,18 +99,16 @@ public class TableHintsTests
     /// <summary>
     /// Test WithTableHints with a Null Table Hint.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
-    public async Task WithTableHints_NullTableHint_ThrowsArgumentException()
+    public void WithTableHints_NullTableHint_ThrowsArgumentException()
     {
         // ARRANGE
         SqlServerTableHints tableHint = null!;
 
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
+        using Context context = new(
             DatabaseTypes.SqlServer,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseTableHintExtensions())
-            .ConfigureAwait(false);
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         // ACT / ASSERT
         Assert.ThrowsExactly<ArgumentException>(() => context.TestTable1.WithTableHints(tableHints => tableHints.For<TestTable1>(tableHint)), "Unexpected exception");
@@ -126,17 +118,16 @@ public class TableHintsTests
     /// Test WithTableHints with all valid Table Hints.
     /// </summary>
     /// <param name="tableHint">The Table Hint to insert.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The SQL is generated with ToQueryString, so no database connection is needed.</remarks>
     [TestMethod]
     [DynamicData(nameof(TableHintsSource))]
-    public async Task WithTableHints_EachTableHint_AddsHintToSql(SqlServerTableHints tableHint)
+    public void WithTableHints_EachTableHint_AddsHintToSql(SqlServerTableHints tableHint)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
+        using Context context = new(
             DatabaseTypes.SqlServer,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseTableHintExtensions())
-            .ConfigureAwait(false);
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         string tableHintClause = $"WITH ({tableHint})";
 
@@ -151,16 +142,15 @@ public class TableHintsTests
     /// <summary>
     /// Test WithTableHints with multiple Table Hints.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The SQL is generated with ToQueryString, so no database connection is needed.</remarks>
     [TestMethod]
-    public async Task WithTableHints_MultipleTableHints_AddsAllHints()
+    public void WithTableHints_MultipleTableHints_AddsAllHints()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
+        using Context context = new(
             DatabaseTypes.SqlServer,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseTableHintExtensions())
-            .ConfigureAwait(false);
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         List<SqlServerTableHints> tableHints =
             [
@@ -183,20 +173,19 @@ public class TableHintsTests
     /// <summary>
     /// Test WithTableHints keeps the Table Hints when EF generates the SQL for a cached query again.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>
     /// EF generates the SQL for a cached query again when a nullable parameter changes between null and non-null,
     /// so this checks the table hints tag is not removed from the cached query when the first SQL is generated.
+    /// The SQL is generated with ToQueryString, so no database connection is needed.
     /// </remarks>
     [TestMethod]
-    public async Task WithTableHints_SqlGeneratedAgain_KeepsTableHints()
+    public void WithTableHints_SqlGeneratedAgain_KeepsTableHints()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
+        using Context context = new(
             DatabaseTypes.SqlServer,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseTableHintExtensions())
-            .ConfigureAwait(false);
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         string tableHintClause = $"WITH ({SqlServerTableHints.NoLock})";
         string? value = null;

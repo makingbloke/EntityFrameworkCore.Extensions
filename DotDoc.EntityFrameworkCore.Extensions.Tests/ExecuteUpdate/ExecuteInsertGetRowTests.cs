@@ -126,6 +126,15 @@ public class ExecuteInsertGetRowTests
         Assert.IsNotNull(row, "No row returned");
         Assert.AreEqual(id, row.Id, "Unexpected Id value");
         Assert.AreEqual(value, row.TestField, "Unexpected field value");
+
+        List<TestTable1> storedRows = await context.TestTable1
+            .AsNoTracking()
+            .ToListAsync(this._testContext.CancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.HasCount(1, storedRows, "Unexpected number of rows in the table");
+        Assert.AreEqual(id, storedRows[0].Id, "Unexpected stored Id value");
+        Assert.AreEqual(value, storedRows[0].TestField, "Unexpected stored field value");
     }
 
     /// <summary>

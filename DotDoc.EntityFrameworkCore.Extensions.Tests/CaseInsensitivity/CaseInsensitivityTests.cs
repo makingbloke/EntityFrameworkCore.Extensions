@@ -59,24 +59,18 @@ public class CaseInsensitivityTests
     /// <summary>
     /// Test UseSqliteNoCaseReplacement with an unsupported database type.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The exception is thrown when the context is configured, so no database is needed.</remarks>
     [TestMethod]
-    public async Task UseSqliteNoCaseReplacement_SqlServer_ThrowsUnsupportedDatabaseTypeException()
+    public void UseSqliteNoCaseReplacement_SqlServer_ThrowsUnsupportedDatabaseTypeException()
     {
         // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement());
 
         // ACT / ASSERT
-        await Assert.ThrowsExactlyAsync<UnsupportedDatabaseTypeException>(
-            async () =>
-            {
-                using Context context = await DatabaseUtils.OpenDatabaseAsync(
-                    this._testContext,
-                    DatabaseTypes.SqlServer,
-                    customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement())
-                    .ConfigureAwait(false);
-            },
-            "Unexpected exception")
-            .ConfigureAwait(false);
+        Assert.ThrowsExactly<UnsupportedDatabaseTypeException>(() => context.Model, "Unexpected exception");
     }
 
     /// <summary>
@@ -118,8 +112,9 @@ public class CaseInsensitivityTests
     /// Test UseSqliteNoCaseReplacement when the connection is opened synchronously.
     /// </summary>
     /// <remarks>
-    /// The collation is replaced when the connection is opened, and the synchronous and asynchronous opens are intercepted separately.
-    /// The data is created with a different context, so the context being tested has never opened its connection asynchronously.
+    /// The replacements are registered when the first command on the connection is created (the interceptor's CommandCreated), so this checks
+    /// a context that only runs commands synchronously. The data is created with a different context, so the context being tested has never
+    /// run a command asynchronously.
     /// </remarks>
     [TestMethod]
     public void UseSqliteNoCaseReplacement_ConnectionOpenedSynchronously_RegistersReplacements()
@@ -210,6 +205,57 @@ public class CaseInsensitivityTests
         SqliteException exception = await Assert.ThrowsExactlyAsync<SqliteException>(() => context.Database.ExecuteSqlAsync($"INSERT INTO UniqueNoCase (Name) VALUES ({secondValue})", this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
 
         Assert.AreEqual(SQLitePCL.raw.SQLITE_CONSTRAINT_UNIQUE, exception.SqliteExtendedErrorCode, "Unexpected error code");
+    }
+
+    /// <summary>
+    /// Test UseSqliteNoCaseReplacement with a Null SqliteConnection connection parameter.
+    /// </summary>
+    [TestMethod]
+    public void UseSqliteNoCaseReplacement_NullConnection_ThrowsArgumentNullException()
+    {
+        // ARRANGE
+        SqliteConnection connection = null!;
+
+        // ACT / ASSERT
+        Assert.ThrowsExactly<ArgumentNullException>(() => connection.UseSqliteNoCaseReplacement(), "Unexpected exception");
+    }
+
+    /// <summary>
+    /// Test UseSqliteNoCaseReplacement on a SqliteConnection used without EF Core registers the collation and functions.
+    /// </summary>
+    [TestMethod]
+    public void UseSqliteNoCaseReplacement_ConnectionWithoutEfCore_RegistersReplacements()
+    {
+        // ARRANGE
+        using SqliteConnection connection = new(DatabaseUtils.GetSqliteConnectionString(Path.Combine(this._testContext.TestTempDirectory!, "NoCase.db")));
+
+        // ACT
+        connection.UseSqliteNoCaseReplacement();
+        connection.Open();
+
+        // ASSERT
+        AssertNoCaseReplacementsRegistered(connection);
+    }
+
+    /// <summary>
+    /// Test UseSqliteNoCaseReplacement on a SqliteConnection keeps the collation and functions after the connection is closed and opened again.
+    /// </summary>
+    /// <remarks>Microsoft.Data.Sqlite keeps the registrations on the connection object and applies them each time it's opened.</remarks>
+    [TestMethod]
+    public void UseSqliteNoCaseReplacement_ConnectionReopened_KeepsReplacements()
+    {
+        // ARRANGE
+        using SqliteConnection connection = new(DatabaseUtils.GetSqliteConnectionString(Path.Combine(this._testContext.TestTempDirectory!, "NoCase.db")));
+        connection.UseSqliteNoCaseReplacement();
+        connection.Open();
+        AssertNoCaseReplacementsRegistered(connection);
+
+        // ACT
+        connection.Close();
+        connection.Open();
+
+        // ASSERT
+        AssertNoCaseReplacementsRegistered(connection);
     }
 
     /// <summary>
@@ -328,6 +374,28 @@ public class CaseInsensitivityTests
     #endregion UseSqliteNoCaseReplacement tests
 
     #region private methods
+
+    /// <summary>
+    /// Asserts that the NOCASE collation, the upper function and the nocase_* functions have been replaced or registered on an open connection.
+    /// </summary>
+    /// <param name="connection">The open connection.</param>
+    private static void AssertNoCaseReplacementsRegistered(SqliteConnection connection)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+
+        command.CommandText = "SELECT 'é' = 'É' COLLATE NOCASE";
+        long noCaseEquals = (long)command.ExecuteScalar()!;
+
+        command.CommandText = "SELECT upper('é')";
+        string? upper = (string?)command.ExecuteScalar();
+
+        command.CommandText = "SELECT nocase_instr('ÉCOLE', 'é')";
+        long position = (long)command.ExecuteScalar()!;
+
+        Assert.AreEqual(1L, noCaseEquals, "The NOCASE collation has not been replaced");
+        Assert.AreEqual("É", upper, "The upper function has not been replaced");
+        Assert.AreEqual(1L, position, "The nocase_* functions have not been registered");
+    }
 
     /// <summary>
     /// Asserts that the NOCASE collation, the upper function and the nocase_* functions have been replaced or registered on a context's connection.

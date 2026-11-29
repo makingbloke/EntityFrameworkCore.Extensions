@@ -42,10 +42,13 @@ public static class DatabaseUtils
     /// </summary>
     /// <param name="testContext">The MSTest test context, for the test's temporary directory (SQLite) and cancellation token.</param>
     /// <param name="databaseType">The type of database to create.</param>
-    /// <param name="createNew">Create new database (default true).</param>
+    /// <param name="createNew">
+    /// Create new database (default true). If false, an existing database is used as it is; on SQL Server a missing database is still created.
+    /// </param>
     /// <param name="customConfigurationActions">Custom Configuration Actions (optional).</param>
     /// <param name="customModelCreationActions">Custom Model Creation Actions (optional).</param>
     /// <param name="customConventionActions">Custom Convention Actions, for model-wide configuration such as DefaultTypeMapping (optional).</param>
+    /// <param name="useFreeTextSearch">Whether the context calls UseFreeTextSearchExtensions (default false).</param>
     /// <returns>An instance of <see cref="Context"/> for the database.</returns>
     public static async Task<Context> OpenDatabaseAsync(
         TestContext testContext,
@@ -53,7 +56,8 @@ public static class DatabaseUtils
         bool createNew = true,
         Action<DbContextOptionsBuilder>? customConfigurationActions = null,
         Action<ModelBuilder>? customModelCreationActions = null,
-        Action<ModelConfigurationBuilder>? customConventionActions = null)
+        Action<ModelConfigurationBuilder>? customConventionActions = null,
+        bool useFreeTextSearch = false)
     {
         CancellationToken cancellationToken = testContext.CancellationToken;
         Context context;
@@ -66,7 +70,8 @@ public static class DatabaseUtils
                     GetConnectionString(testContext, databaseType),
                     customConfigurationActions,
                     customModelCreationActions,
-                    customConventionActions);
+                    customConventionActions,
+                    useFreeTextSearch);
 
                 if (createNew)
                 {
@@ -84,14 +89,18 @@ public static class DatabaseUtils
                     GetConnectionString(testContext, databaseType),
                     customConfigurationActions,
                     customModelCreationActions,
-                    customConventionActions);
+                    customConventionActions,
+                    useFreeTextSearch);
 
+                // The full text catalog and index are in the model (see Context.OnModelCreating), so EnsureCreated creates them.
                 if (createNew)
                 {
-                    // The full text catalog and index are in the model (see Context.OnModelCreating), so EnsureCreated creates them.
                     await context.Database.EnsureDeletedAsync(cancellationToken).ConfigureAwait(false);
-                    await context.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
                 }
+
+                // Without createNew the database is still created if it's missing, as SQL Server (unlike SQLite) can't connect to a database
+                // that doesn't exist. If it's there, this is a single existence check.
+                await context.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
 
                 break;
 
@@ -117,6 +126,54 @@ public static class DatabaseUtils
             DatabaseTypes.SqlServer => GetSqlServerConnectionString(TestDatabaseName),
             _ => throw new UnsupportedDatabaseTypeException()
         };
+    }
+
+    /// <summary>
+    /// Get a connection string for a test that only builds the model or generates SQL (e.g. with ToQueryString), and never opens a connection.
+    /// </summary>
+    /// <param name="databaseType">The type of database.</param>
+    /// <returns>The connection string.</returns>
+    /// <remarks>The test runs even if the database's tests are turned off, as it doesn't need the database.</remarks>
+    public static string GetDummyConnectionString(string databaseType)
+    {
+        return databaseType switch
+        {
+            DatabaseTypes.Sqlite => "Data Source=:memory:",
+            DatabaseTypes.SqlServer => "Server=localhost;Initial Catalog=Dummy",
+            _ => throw new UnsupportedDatabaseTypeException()
+        };
+    }
+
+    /// <summary>
+    /// Check if a database's tests are turned on (its connection string variable is set).
+    /// </summary>
+    /// <param name="databaseType">The type of database.</param>
+    /// <returns><see langword="true"/> if the database's tests are turned on, otherwise <see langword="false"/>.</returns>
+    public static bool IsDatabaseEnabled(string databaseType)
+    {
+        string variable = databaseType switch
+        {
+            DatabaseTypes.Sqlite => SqliteConnectionStringVariable,
+            DatabaseTypes.SqlServer => SqlServerConnectionStringVariable,
+            _ => throw new UnsupportedDatabaseTypeException()
+        };
+
+        return !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(variable));
+    }
+
+    /// <summary>
+    /// End the test as inconclusive if a database's tests are turned off.
+    /// </summary>
+    /// <param name="testContext">The MSTest test context.</param>
+    /// <param name="databaseType">The type of database.</param>
+    /// <exception cref="AssertInconclusiveException">The database's tests are turned off.</exception>
+    /// <remarks>
+    /// Call this before an Assert.Throws whose action opens the database. Otherwise the Assert.Throws catches the inconclusive exception as
+    /// the wrong exception, and the test fails.
+    /// </remarks>
+    public static void AssertDatabaseEnabled(TestContext testContext, string databaseType)
+    {
+        _ = GetConnectionString(testContext, databaseType);
     }
 
     /// <summary>

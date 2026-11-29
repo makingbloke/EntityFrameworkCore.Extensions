@@ -8,6 +8,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.ExecuteUpdate;
@@ -114,25 +115,21 @@ public class ExecuteUpdateStateTests
     /// Test UseExecuteUpdateExtensions registers one <see cref="ExecuteUpdateState"/> per context.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Both contexts are built from the same options, so they share one internal service provider, as contexts usually do. (The test
+    /// <see cref="Context"/> turns service provider caching off, so each of its contexts has its own provider, and the states would differ
+    /// even if the state were a singleton.) No database is opened.
+    /// </remarks>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"UseExecuteUpdateExtensions {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"UseExecuteUpdateExtensions {DatabaseTypes.SqlServer}")]
-    public async Task ServiceRegistration_UseExecuteUpdateExtensions_RegistersOneStatePerContext(string databaseType)
+    public void ServiceRegistration_UseExecuteUpdateExtensions_RegistersOneStatePerContext(string databaseType)
     {
         // ARRANGE
-        using Context context1 = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
-            databaseType,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions())
-            .ConfigureAwait(false);
+        DbContextOptions<PooledContext> options = CreatePooledContextOptions(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
 
-        using Context context2 = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
-            databaseType,
-            createNew: false,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions())
-            .ConfigureAwait(false);
+        using PooledContext context1 = new(options);
+        using PooledContext context2 = new(options);
 
         // ACT
         ExecuteUpdateState state1 = context1.GetService<ExecuteUpdateState>();
@@ -140,8 +137,55 @@ public class ExecuteUpdateStateTests
         ExecuteUpdateState state2 = context2.GetService<ExecuteUpdateState>();
 
         // ASSERT
+        Assert.AreSame(context1.GetService<IMemoryCache>(), context2.GetService<IMemoryCache>(), "The contexts don't share an internal service provider, so the test is not valid");
         Assert.AreSame(state1, state1Again, "A context should always get the same state");
         Assert.AreNotSame(state1, state2, "Each context should have its own state");
+    }
+
+    /// <summary>
+    /// Test a GetRows call on one context runs while another context, sharing its internal service provider, has a call in progress.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The first context's state is set as if a call were in progress. If the state leaked between contexts, the second context's call
+    /// would throw (another call in progress) or change the first context's state.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"CallInProgressOnOtherContext {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"CallInProgressOnOtherContext {DatabaseTypes.SqlServer}")]
+    public async Task ServiceRegistration_CallInProgressOnOtherContext_RunsIndependently(string databaseType)
+    {
+        // ARRANGE
+        string updatedValue = "Updated TestValue";
+
+        using (Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false))
+        {
+            await DatabaseUtils.CreateTestTableEntriesAsync(context, "Original TestValue", 5, this._testContext.CancellationToken).ConfigureAwait(false);
+        }
+
+        DbContextOptions<PooledContext> options = CreatePooledContextOptions(databaseType, DatabaseUtils.GetConnectionString(this._testContext, databaseType));
+
+        using PooledContext context1 = new(options);
+        using PooledContext context2 = new(options);
+
+        ExecuteUpdateState state1 = context1.GetService<ExecuteUpdateState>();
+        state1.SetQueryType(QueryType.DeleteGetRows);
+
+        // ACT
+        long maxId = 2;
+        IList<TestTable1> rows = await context2.TestTable1
+            .Where(e => e.Id <= maxId)
+            .ExecuteUpdateGetRowsAsync(builder => builder.SetProperty(e => e.TestField, updatedValue), this._testContext.CancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        Assert.HasCount(2, rows, "Unexpected count");
+        Assert.IsTrue(rows.All(r => r.TestField == updatedValue), "Unexpected field value");
+        Assert.AreEqual(QueryType.DeleteGetRows, state1.QueryType, "The other context's state has been changed");
+        ExecuteUpdateTestUtils.AssertStateCleared(context2);
+
+        await state1.ResetStateAsync(this._testContext.CancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -191,7 +235,7 @@ public class ExecuteUpdateStateTests
             await DatabaseUtils.CreateTestTableEntriesAsync(context, originalValue, 5, this._testContext.CancellationToken).ConfigureAwait(false);
         }
 
-        PooledDbContextFactory<PooledContext> factory = new(this.CreatePooledContextOptions(databaseType), poolSize: 1);
+        PooledDbContextFactory<PooledContext> factory = new(CreatePooledContextOptions(databaseType, DatabaseUtils.GetConnectionString(this._testContext, databaseType)), poolSize: 1);
 
         PooledContext firstLease;
         ExecuteUpdateState firstState;
@@ -232,19 +276,20 @@ public class ExecuteUpdateStateTests
     /// Create the options for a <see cref="PooledContext"/> that uses the Execute Update Extensions.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
+    /// <param name="connectionString">The connection string.</param>
     /// <returns>The options.</returns>
-    private DbContextOptions<PooledContext> CreatePooledContextOptions(string databaseType)
+    private static DbContextOptions<PooledContext> CreatePooledContextOptions(string databaseType, string connectionString)
     {
         DbContextOptionsBuilder<PooledContext> optionsBuilder = new();
 
         switch (databaseType)
         {
             case DatabaseTypes.Sqlite:
-                optionsBuilder.UseSqlite(DatabaseUtils.GetConnectionString(this._testContext, databaseType));
+                optionsBuilder.UseSqlite(connectionString);
                 break;
 
             case DatabaseTypes.SqlServer:
-                optionsBuilder.UseSqlServer(DatabaseUtils.GetConnectionString(this._testContext, databaseType));
+                optionsBuilder.UseSqlServer(connectionString);
                 break;
 
             default:

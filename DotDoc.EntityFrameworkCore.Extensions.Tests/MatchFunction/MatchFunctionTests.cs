@@ -57,22 +57,18 @@ public class MatchFunctionTests
     /// <summary>
     /// Test UseMatchExtensions with an unsupported database type (only SQLite is supported).
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The exception is thrown when the context is configured, so no database is needed.</remarks>
     [TestMethod]
-    public async Task UseMatchExtensions_SqlServer_ThrowsUnsupportedDatabaseTypeException()
+    public void UseMatchExtensions_SqlServer_ThrowsUnsupportedDatabaseTypeException()
     {
-        // ARRANGE / ACT / ASSERT
-        await Assert.ThrowsExactlyAsync<UnsupportedDatabaseTypeException>(
-            async () =>
-            {
-                using Context context = await DatabaseUtils.OpenDatabaseAsync(
-                    this._testContext,
-                    DatabaseTypes.SqlServer,
-                    customConfigurationActions: optionsBuilder => optionsBuilder.UseMatchExtensions())
-                    .ConfigureAwait(false);
-            },
-            "Unexpected exception")
-            .ConfigureAwait(false);
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseMatchExtensions());
+
+        // ACT / ASSERT
+        Assert.ThrowsExactly<UnsupportedDatabaseTypeException>(() => context.Model, "Unexpected exception");
     }
 
     #endregion UseMatchExtensions tests
@@ -160,8 +156,8 @@ public class MatchFunctionTests
     /// <remarks>
     /// Both extensions add a translator, which must be added to EF Core's translators rather than replacing them, so that both
     /// functions and EF Core's own translations (such as Contains, Substring and Math.Abs) work, whichever extension is configured first.
-    /// The test <see cref="Context"/> calls UseFreeTextSearchExtensions before the custom configuration actions, so "Match first"
-    /// calls UseFreeTextSearchExtensions a second time, which also checks that configuring it twice is harmless.
+    /// For "FreeTextSearch first" the test <see cref="Context"/> calls UseFreeTextSearchExtensions (useFreeTextSearch), which it does before the
+    /// custom configuration actions; for "Match first" the custom configuration actions call it after UseMatchExtensions.
     /// The SQL is generated without being run, so this test does not need a database.
     /// </remarks>
     [TestMethod]
@@ -181,7 +177,8 @@ public class MatchFunctionTests
                 {
                     optionsBuilder.UseFreeTextSearchExtensions();
                 }
-            });
+            },
+            useFreeTextSearch: !matchFirst);
 
         // ACT
         string matchSql = context.TestFreeText.Where(e => EF.Functions.Match("Apple", e.FreeTextField!)).ToQueryString();

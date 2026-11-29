@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Logging;
+using System.Data.Common;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.ExecuteUpdate;
 
@@ -130,6 +131,59 @@ public class ExecuteDeleteGetRowsTests
 
             id++;
         }
+
+        List<TestTable1> remainingRows = await context.TestTable1
+            .AsNoTracking()
+            .ToListAsync(this._testContext.CancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.HasCount(((count + 1) * 10) - count, remainingRows, "Unexpected number of rows left in the table");
+        Assert.DoesNotContain(r => r.Id >= startId && r.Id < endId, remainingRows, "Deleted rows are still in the table");
+    }
+
+    /// <summary>
+    /// Test ExecuteDeleteGetRowsAsync passes on the database exception when the delete fails.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The parent row is still referenced by a child row, and the foreign key restricts deletes, so the delete fails. The context's
+    /// <see cref="ExecuteUpdateState"/> must still be cleared, so that a later call on the same context works.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"DeleteFails {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"DeleteFails {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteDeleteGetRowsAsync_DeleteFails_ThrowsDbException(string databaseType)
+    {
+        // ARRANGE
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder =>
+            {
+                modelBuilder.Entity<NavigationParent>()
+                    .HasMany(p => p.Children)
+                    .WithOne(c => c.Parent)
+                    .OnDelete(DeleteBehavior.Restrict);
+            })
+            .ConfigureAwait(false);
+
+        NavigationParent parent = new() { Name = "Parent" };
+        parent.Children.Add(new() { Name = "Child" });
+        context.Add(parent);
+        await context.SaveChangesAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ACT / ASSERT
+        await Assert.ThrowsAsync<DbException>(() => context.Set<NavigationParent>().ExecuteDeleteGetRowsAsync(this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        IList<NavigationChild> rows = await context.Set<NavigationChild>()
+            .ExecuteDeleteGetRowsAsync(this._testContext.CancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.HasCount(1, rows, "Unexpected count after the failed delete");
     }
 
     /// <summary>

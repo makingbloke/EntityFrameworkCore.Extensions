@@ -17,28 +17,6 @@ namespace DotDoc.EntityFrameworkCore.Extensions.Tests.DatabaseType;
 [TestClass]
 public class DatabaseTypeTests
 {
-    #region private fields
-
-    /// <summary>
-    /// The MSTest <see cref="TestContext"/> for the current test.
-    /// </summary>
-    private readonly TestContext _testContext;
-
-    #endregion private fields
-
-    #region public constructors
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DatabaseTypeTests"/> class.
-    /// </summary>
-    /// <param name="testContext">The MSTest test context.</param>
-    public DatabaseTypeTests(TestContext testContext)
-    {
-        this._testContext = testContext;
-    }
-
-    #endregion public constructors
-
     #region GetDatabaseType tests
 
     /// <summary>
@@ -103,21 +81,22 @@ public class DatabaseTypeTests
     /// Test GetDatabaseType extension with a <see cref="DbContextOptions"/> parameter.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The options are read when the context is configured, so no database is needed.</remarks>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"DbContextOptions {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"DbContextOptions {DatabaseTypes.SqlServer}")]
-    public async Task GetDatabaseType_DbContextOptions_ReturnsDatabaseType(string databaseType)
+    public void GetDatabaseType_DbContextOptions_ReturnsDatabaseType(string databaseType)
     {
         // ARRANGE / ACT
         string? actualDatabaseType = null;
 
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
+        using Context context = new(
             databaseType,
+            DatabaseUtils.GetDummyConnectionString(databaseType),
             customConfigurationActions: optionsBuilder => actualDatabaseType = optionsBuilder.Options.GetDatabaseType(),
-            customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(databaseType))
-            .ConfigureAwait(false);
+            customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(databaseType));
+
+        _ = context.Model;
 
         // ASSERT
         Assert.AreEqual(databaseType, actualDatabaseType, "Unexpected database type");

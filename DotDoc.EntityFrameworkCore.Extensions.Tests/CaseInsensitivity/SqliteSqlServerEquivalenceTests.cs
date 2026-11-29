@@ -24,6 +24,7 @@ namespace DotDoc.EntityFrameworkCore.Extensions.Tests.CaseInsensitivity;
 /// That is tested against SQLite's built-in functions in <see cref="SqliteNoCaseFunctionsTests"/>.
 /// Each test runs the SQLite SQL on SQLite and the equivalent SQL on SQL Server with the same arguments, and checks both give the expected result.
 /// The SQL Server SQL names the collation explicitly, so it doesn't depend on the collation the test database was created with.
+/// If one database's tests are turned off, the other is still checked, and the test is inconclusive.
 /// </remarks>
 [TestClass]
 public class SqliteSqlServerEquivalenceTests
@@ -71,10 +72,18 @@ public class SqliteSqlServerEquivalenceTests
     /// </summary>
     /// <param name="testContext">The MSTest test context.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Nothing is done if the SQL Server tests are turned off, so the tests still check SQLite (an inconclusive result here would skip every test).
+    /// </remarks>
     [ClassInitialize]
     public static async Task ClassInitializeAsync(TestContext testContext)
     {
         ArgumentNullException.ThrowIfNull(testContext);
+
+        if (!DatabaseUtils.IsDatabaseEnabled(DatabaseTypes.SqlServer))
+        {
+            return;
+        }
 
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             testContext,
@@ -401,35 +410,63 @@ public class SqliteSqlServerEquivalenceTests
     [DataRow("ToUpper", "straße", null, "STRAßE", DisplayName = "StringMethod ToUpper keeps ß")]
     public async Task Linq_StringMethod_MatchesSqlServer(string method, string value, string? argument, string expected)
     {
-        // ARRANGE
-        using Context sqliteContext = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
-            DatabaseTypes.Sqlite,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement(),
-            customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.Sqlite))
-            .ConfigureAwait(false);
+        // ARRANGE / ACT / ASSERT
+        // Each database is checked on its own, so the test still checks one database if the other's tests are turned off.
+        if (DatabaseUtils.IsDatabaseEnabled(DatabaseTypes.Sqlite))
+        {
+            using Context sqliteContext = await DatabaseUtils.OpenDatabaseAsync(
+                this._testContext,
+                DatabaseTypes.Sqlite,
+                customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement(),
+                customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.Sqlite))
+                .ConfigureAwait(false);
 
-        using Context sqlServerContext = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
-            DatabaseTypes.SqlServer,
-            customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.SqlServer))
-            .ConfigureAwait(false);
+            await DatabaseUtils.CreateTestTableEntriesAsync(sqliteContext, value, 1, this._testContext.CancellationToken).ConfigureAwait(false);
 
-        await DatabaseUtils.CreateTestTableEntriesAsync(sqliteContext, value, 1, this._testContext.CancellationToken).ConfigureAwait(false);
-        await DatabaseUtils.CreateTestTableEntriesAsync(sqlServerContext, value, 1, this._testContext.CancellationToken).ConfigureAwait(false);
+            string? sqliteResult = await this.RunLinqMethodAsync(sqliteContext, method, argument).ConfigureAwait(false);
 
-        // ACT
-        string? sqliteResult = await this.RunLinqMethodAsync(sqliteContext, method, argument).ConfigureAwait(false);
-        string? sqlServerResult = await this.RunLinqMethodAsync(sqlServerContext, method, argument).ConfigureAwait(false);
+            Assert.AreEqual(expected, sqliteResult, "Invalid SQLite result");
+        }
 
-        // ASSERT
-        Assert.AreEqual(expected, sqliteResult, "Invalid SQLite result");
-        Assert.AreEqual(expected, sqlServerResult, "Invalid SQL Server result");
+        if (DatabaseUtils.IsDatabaseEnabled(DatabaseTypes.SqlServer))
+        {
+            using Context sqlServerContext = await DatabaseUtils.OpenDatabaseAsync(
+                this._testContext,
+                DatabaseTypes.SqlServer,
+                customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.SqlServer))
+                .ConfigureAwait(false);
+
+            await DatabaseUtils.CreateTestTableEntriesAsync(sqlServerContext, value, 1, this._testContext.CancellationToken).ConfigureAwait(false);
+
+            string? sqlServerResult = await this.RunLinqMethodAsync(sqlServerContext, method, argument).ConfigureAwait(false);
+
+            Assert.AreEqual(expected, sqlServerResult, "Invalid SQL Server result");
+        }
+
+        AssertBothDatabasesChecked();
     }
 
     #endregion linq tests
 
     #region private methods
+
+    /// <summary>
+    /// Ends the test as inconclusive if either database's tests are turned off, after the other database has been checked, as the results
+    /// haven't been compared.
+    /// </summary>
+    /// <exception cref="AssertInconclusiveException">Either database's tests are turned off.</exception>
+    private static void AssertBothDatabasesChecked()
+    {
+        if (!DatabaseUtils.IsDatabaseEnabled(DatabaseTypes.SqlServer))
+        {
+            Assert.Inconclusive("Only SQLite was checked, as the SQL Server tests are turned off.");
+        }
+
+        if (!DatabaseUtils.IsDatabaseEnabled(DatabaseTypes.Sqlite))
+        {
+            Assert.Inconclusive("Only SQL Server was checked, as the SQLite tests are turned off.");
+        }
+    }
 
     /// <summary>
     /// Runs SQL on SQLite (with UseSqliteNoCaseReplacement) and the equivalent SQL on SQL Server, and checks both give the expected result.
@@ -442,11 +479,20 @@ public class SqliteSqlServerEquivalenceTests
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     private async Task AssertSameResultAsync<T>(string sqliteSql, string sqlServerSql, T expected, params string[] arguments)
     {
-        T sqliteResult = await this.ExecuteSqlAsync<T>(DatabaseTypes.Sqlite, sqliteSql, arguments).ConfigureAwait(false);
-        T sqlServerResult = await this.ExecuteSqlAsync<T>(DatabaseTypes.SqlServer, sqlServerSql, arguments).ConfigureAwait(false);
+        // Each database is checked on its own, so the test still checks one database if the other's tests are turned off.
+        if (DatabaseUtils.IsDatabaseEnabled(DatabaseTypes.Sqlite))
+        {
+            T sqliteResult = await this.ExecuteSqlAsync<T>(DatabaseTypes.Sqlite, sqliteSql, arguments).ConfigureAwait(false);
+            Assert.AreEqual(expected, sqliteResult, "Invalid SQLite result");
+        }
 
-        Assert.AreEqual(expected, sqliteResult, "Invalid SQLite result");
-        Assert.AreEqual(expected, sqlServerResult, "Invalid SQL Server result");
+        if (DatabaseUtils.IsDatabaseEnabled(DatabaseTypes.SqlServer))
+        {
+            T sqlServerResult = await this.ExecuteSqlAsync<T>(DatabaseTypes.SqlServer, sqlServerSql, arguments).ConfigureAwait(false);
+            Assert.AreEqual(expected, sqlServerResult, "Invalid SQL Server result");
+        }
+
+        AssertBothDatabasesChecked();
     }
 
     /// <summary>

@@ -188,7 +188,7 @@ public class SqliteNoCaseTranslatorTests
     /// </summary>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
-    public async Task Translate_CollateNoCase_UsesNoCaseFunctions()
+    public async Task Translate_CollateNoCase_UsesNoCaseInstr()
     {
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: false, "Body ÉCOLE").ConfigureAwait(false);
@@ -237,7 +237,7 @@ public class SqliteNoCaseTranslatorTests
     /// </summary>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
-    public async Task Translate_NoCaseColumnAfterJoin_UsesNoCaseFunctions()
+    public async Task Translate_NoCaseColumnAfterJoin_UsesNoCaseInstr()
     {
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "First").ConfigureAwait(false);
@@ -249,6 +249,53 @@ public class SqliteNoCaseTranslatorTests
             join t2 in context.TestTable2 on t1.Id equals t2.Id
             where t2.TestField.Contains("école")
             select t1;
+
+        // ACT
+        string sql = query.ToQueryString();
+        int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ASSERT
+        Assert.Contains($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr not used");
+        Assert.AreEqual(1, count, "Invalid count");
+    }
+
+    /// <summary>
+    /// Test a NOCASE column reached through SelectMany uses the nocase_* functions.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [TestMethod]
+    public async Task Translate_NoCaseColumnAfterSelectMany_UsesNoCaseInstr()
+    {
+        // ARRANGE
+        using Context context = await this.OpenNavigationDatabaseAsync().ConfigureAwait(false);
+
+        IQueryable<NavigationChild> query = context.Set<NavigationParent>()
+            .SelectMany(p => p.Children)
+            .Where(c => c.Name.Contains("école"));
+
+        // ACT
+        string sql = query.ToQueryString();
+        int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ASSERT
+        Assert.Contains($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr not used");
+        Assert.AreEqual(1, count, "Invalid count");
+    }
+
+    /// <summary>
+    /// Test a NOCASE column selected into a projection, and searched after it, uses the nocase_* functions.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [TestMethod]
+    public async Task Translate_NoCaseColumnAfterProjection_UsesNoCaseInstr()
+    {
+        // ARRANGE
+        using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "Body ÉCOLE").ConfigureAwait(false);
+
+        IQueryable<string> query = context.TestTable1
+            .Select(e => new { e.Id, Value = e.TestField })
+            .Where(x => x.Value.Contains("école"))
+            .Select(x => x.Value);
 
         // ACT
         string sql = query.ToQueryString();
@@ -574,7 +621,7 @@ public class SqliteNoCaseTranslatorTests
     [SuppressMessage("Globalization", "CA1304:Specify CultureInfo", Justification = "EF Core translates ToLower() / ToUpper(), but not the overloads that take a culture.")]
     [SuppressMessage("Globalization", "CA1311:Specify a culture or use an invariant version", Justification = "EF Core translates ToLower() / ToUpper(), but not the overloads that take a culture.")]
     [SuppressMessage("Performance", "CA1862:Use the 'StringComparison' method overloads to perform case-insensitive string comparisons", Justification = "The test checks the translation of ToLower() / ToUpper(); EF Core doesn't translate Contains with a StringComparison.")]
-    public async Task Translate_MethodOnMethodResult_UsesNoCaseFunctions(string method, string value)
+    public async Task Translate_MethodOnMethodResult_UsesNoCaseInstr(string method, string value)
     {
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, value).ConfigureAwait(false);
@@ -742,12 +789,20 @@ public class SqliteNoCaseTranslatorTests
     }
 
     /// <summary>
-    /// Test Contains on a NOCASE column's value returned by a subquery (FirstOrDefault, Max or Min) uses the nocase_* functions.
+    /// Test Contains on a NOCASE column's value returned by a subquery (First, FirstOrDefault, Single, SingleOrDefault, Last, LastOrDefault,
+    /// ElementAt, ElementAtOrDefault, Max or Min) uses the nocase_* functions.
     /// </summary>
     /// <param name="method">The method returning the value (see <see cref="GetSubqueryQuery"/>).</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
+    [DataRow("First", DisplayName = "ContainsOnSubqueryValue First")]
     [DataRow("FirstOrDefault", DisplayName = "ContainsOnSubqueryValue FirstOrDefault")]
+    [DataRow("Single", DisplayName = "ContainsOnSubqueryValue Single")]
+    [DataRow("SingleOrDefault", DisplayName = "ContainsOnSubqueryValue SingleOrDefault")]
+    [DataRow("Last", DisplayName = "ContainsOnSubqueryValue Last")]
+    [DataRow("LastOrDefault", DisplayName = "ContainsOnSubqueryValue LastOrDefault")]
+    [DataRow("ElementAt", DisplayName = "ContainsOnSubqueryValue ElementAt")]
+    [DataRow("ElementAtOrDefault", DisplayName = "ContainsOnSubqueryValue ElementAtOrDefault")]
     [DataRow("Max", DisplayName = "ContainsOnSubqueryValue Max")]
     [DataRow("Min", DisplayName = "ContainsOnSubqueryValue Min")]
     public async Task Translate_ContainsOnSubqueryValue_UsesNoCaseInstr(string method)
@@ -766,13 +821,21 @@ public class SqliteNoCaseTranslatorTests
     }
 
     /// <summary>
-    /// Test comparing a NOCASE column's value returned by a subquery (FirstOrDefault, Max or Min) ignores case, as on SQL Server, where the
-    /// value keeps the column's collation. SQLite gives a subquery's value no collation, so it's given NOCASE explicitly.
+    /// Test comparing a NOCASE column's value returned by a subquery (First, FirstOrDefault, Single, SingleOrDefault, Last, LastOrDefault,
+    /// ElementAt, ElementAtOrDefault, Max or Min) ignores case, as on SQL Server, where the value keeps the column's collation. SQLite gives a
+    /// subquery's value no collation, so it's given NOCASE explicitly.
     /// </summary>
     /// <param name="method">The method returning the value (see <see cref="GetSubqueryQuery"/>).</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
+    [DataRow("First", DisplayName = "CompareSubqueryValue First")]
     [DataRow("FirstOrDefault", DisplayName = "CompareSubqueryValue FirstOrDefault")]
+    [DataRow("Single", DisplayName = "CompareSubqueryValue Single")]
+    [DataRow("SingleOrDefault", DisplayName = "CompareSubqueryValue SingleOrDefault")]
+    [DataRow("Last", DisplayName = "CompareSubqueryValue Last")]
+    [DataRow("LastOrDefault", DisplayName = "CompareSubqueryValue LastOrDefault")]
+    [DataRow("ElementAt", DisplayName = "CompareSubqueryValue ElementAt")]
+    [DataRow("ElementAtOrDefault", DisplayName = "CompareSubqueryValue ElementAtOrDefault")]
     [DataRow("Max", DisplayName = "CompareSubqueryValue Max")]
     [DataRow("Min", DisplayName = "CompareSubqueryValue Min")]
     public async Task Translate_CompareSubqueryValue_IgnoresCase(string method)
@@ -994,7 +1057,10 @@ public class SqliteNoCaseTranslatorTests
     /// Gets a query that calls Contains on, or compares, the name of a <see cref="NavigationParent"/>'s child returned by a subquery.
     /// </summary>
     /// <param name="parents">The parents.</param>
-    /// <param name="method">The method returning the child's name: FirstOrDefault (of the names ordered by Id), Max or Min.</param>
+    /// <param name="method">
+    /// The method returning the child's name: First, FirstOrDefault, Last, LastOrDefault, ElementAt or ElementAtOrDefault (of the names ordered
+    /// by Id, at index 0 for ElementAt), Single or SingleOrDefault (the parent has one child), Max or Min.
+    /// </param>
     /// <param name="value">The value to search for, or to compare the name with.</param>
     /// <param name="contains"><see langword="true"/> to call Contains(value) on the name, <see langword="false"/> to compare it with value.</param>
     /// <returns>The query.</returns>
@@ -1002,8 +1068,22 @@ public class SqliteNoCaseTranslatorTests
     {
         return (method, contains) switch
         {
+            ("First", true) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).First().Contains(value)),
+            ("First", false) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).First() == value),
             ("FirstOrDefault", true) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).FirstOrDefault()!.Contains(value)),
             ("FirstOrDefault", false) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).FirstOrDefault() == value),
+            ("Single", true) => parents.Where(p => p.Children.Select(c => c.Name).Single().Contains(value)),
+            ("Single", false) => parents.Where(p => p.Children.Select(c => c.Name).Single() == value),
+            ("SingleOrDefault", true) => parents.Where(p => p.Children.Select(c => c.Name).SingleOrDefault()!.Contains(value)),
+            ("SingleOrDefault", false) => parents.Where(p => p.Children.Select(c => c.Name).SingleOrDefault() == value),
+            ("Last", true) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).Last().Contains(value)),
+            ("Last", false) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).Last() == value),
+            ("LastOrDefault", true) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).LastOrDefault()!.Contains(value)),
+            ("LastOrDefault", false) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).LastOrDefault() == value),
+            ("ElementAt", true) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).ElementAt(0).Contains(value)),
+            ("ElementAt", false) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).ElementAt(0) == value),
+            ("ElementAtOrDefault", true) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).ElementAtOrDefault(0)!.Contains(value)),
+            ("ElementAtOrDefault", false) => parents.Where(p => p.Children.OrderBy(c => c.Id).Select(c => c.Name).ElementAtOrDefault(0) == value),
             ("Max", true) => parents.Where(p => p.Children.Max(c => c.Name)!.Contains(value)),
             ("Max", false) => parents.Where(p => p.Children.Max(c => c.Name) == value),
             ("Min", true) => parents.Where(p => p.Children.Min(c => c.Name)!.Contains(value)),

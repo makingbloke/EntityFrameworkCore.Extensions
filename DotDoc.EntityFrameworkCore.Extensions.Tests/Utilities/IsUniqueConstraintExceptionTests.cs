@@ -7,6 +7,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Execute;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using DotDoc.EntityFrameworkCore.Extensions.Utilities;
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
@@ -280,6 +281,7 @@ public class IsUniqueConstraintExceptionTests
         bool result = ex.IsUniqueConstraintException();
 
         // ASSERT
+        AssertNotNullConstraintError(ex);
         Assert.IsFalse(result, "Exception is a unique constraint exception");
     }
 
@@ -305,6 +307,7 @@ public class IsUniqueConstraintExceptionTests
         bool result = ex.IsUniqueConstraintException();
 
         // ASSERT
+        AssertNotNullConstraintError(ex);
         Assert.IsFalse(result, "Exception is a unique constraint exception");
     }
 
@@ -398,6 +401,36 @@ public class IsUniqueConstraintExceptionTests
     #endregion IsUniqueConstraintException tests
 
     #region private methods
+
+    /// <summary>
+    /// Checks an exception (or one of its inner exceptions) is the database's NOT NULL constraint error, so a test that expects another error
+    /// can't pass because the SQL failed for a different reason.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    private static void AssertNotNullConstraintError(Exception exception)
+    {
+        Exception? databaseException = exception;
+
+        while (databaseException is not null and not SqliteException and not SqlException)
+        {
+            databaseException = databaseException.InnerException;
+        }
+
+        switch (databaseException)
+        {
+            case SqliteException sqliteException:
+                Assert.AreEqual(raw.SQLITE_CONSTRAINT_NOTNULL, sqliteException.SqliteExtendedErrorCode, "Unexpected SQLite error code");
+                break;
+
+            case SqlException sqlException:
+                Assert.AreEqual(515, sqlException.Number, "Unexpected SQL Server error number");
+                break;
+
+            default:
+                Assert.Fail($"No database exception found: {exception}");
+                break;
+        }
+    }
 
     /// <summary>
     /// Gets the exception from a unique index violation, raised by running an insert twice with SQL.
