@@ -24,9 +24,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Tests
 
-30. **SQL Server test isolation** (medium-low, read).
-    * **Why:** the database name is fixed (`DatabaseUtils.TestDatabaseName`), so two runs against one server (command line and Visual Studio, two branches, CI) drop each other's database. The `createNew: false` SQL Server rows (`ExecuteScalarAsync_DateTimeOffset` / `TimeSpan` / `DateOnly` / `TimeOnly` / `Enum` / `ResultWithDefaultTypeMapping` / `NullAsNullableGuid`) fail when run on their own against a server without the database.
-    * **Fix:** a database name per run, and don't rely on `createNew: false` on SQL Server.
 
 #### Package
 
@@ -36,6 +33,3 @@ Checked and found fine, so these don't need looking at again:
 
 #### Back burner
 
-7. **The NOCASE string methods don't match SQL Server for ß, æ and œ** (medium; reproduced on both).
-   * **Why:** the `NOCASE` collation now expands `ß`, `æ` / `Æ` and `œ` / `Œ` to `ss`, `ae` and `oe` before comparing (`SqliteUnicodeMethods.ExpandCharacters`), as SQL Server's `Latin1_General_100_CI_AS_SC_UTF8` does, but the `nocase_*` functions still use .NET's ICU search, which treats them as single letters. So `nocase_instr('Straße x', 'SS')` is 0 on SQLite, where SQL Server's `CHARINDEX` gives 5, and `'Straße' LIKE '%SS%'` matches on SQL Server but not with `nocase_like`. Documented under Limitations in the ReadMe. SQL Server doesn't expand the capital sharp s (U+1E9E).
-   * **Fix:** expand the characters in the `nocase_*` functions too. Expanding changes string lengths, so positions (`nocase_instr`, and the matches `nocase_replace` and the trims remove) must be mapped back to the original string. First find out on SQL Server what it does with a search that matches half an expansion (e.g. `'as'` in `'straße'`), `Replace` / `Trim` of part of a `ß`, and whether `LIKE`'s `_` matches `ß` as one character or two. `nocase_like` has its own matcher, so it's the biggest piece. Also check SQL Server for other expansions (e.g. `ĳ`, `ﬁ`, `ﬂ`).

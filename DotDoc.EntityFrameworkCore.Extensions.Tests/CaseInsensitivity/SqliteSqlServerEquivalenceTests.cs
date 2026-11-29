@@ -46,6 +46,11 @@ public class SqliteSqlServerEquivalenceTests
     #region private fields
 
     /// <summary>
+    /// The SQL Server database the SQL-only tests share. It's named after the class, as it's made in <see cref="ClassInitializeAsync"/>, not by a test.
+    /// </summary>
+    private static readonly string SqlServerDatabaseName = $"{DatabaseUtils.SqlServerTestDatabaseNamePrefix}{nameof(SqliteSqlServerEquivalenceTests)}";
+
+    /// <summary>
     /// The MSTest <see cref="TestContext"/> for the current test.
     /// </summary>
     private readonly TestContext _testContext;
@@ -68,7 +73,7 @@ public class SqliteSqlServerEquivalenceTests
     #region test lifecycle
 
     /// <summary>
-    /// Creates the SQL Server test database, so the SQL-only tests have one to connect to.
+    /// Creates the SQL Server database the SQL-only tests share, so they have one to connect to.
     /// </summary>
     /// <param name="testContext">The MSTest test context.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -85,11 +90,32 @@ public class SqliteSqlServerEquivalenceTests
             return;
         }
 
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            testContext,
+        using Context context = new(
             DatabaseTypes.SqlServer,
-            customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.SqlServer))
-            .ConfigureAwait(false);
+            DatabaseUtils.GetSqlServerConnectionString(SqlServerDatabaseName),
+            customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.SqlServer));
+
+        await context.Database.EnsureDeletedAsync(testContext.CancellationToken).ConfigureAwait(false);
+        await context.Database.EnsureCreatedAsync(testContext.CancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Drops the SQL Server database the SQL-only tests share.
+    /// </summary>
+    /// <param name="testContext">The MSTest test context.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [ClassCleanup]
+    public static async Task ClassCleanupAsync(TestContext testContext)
+    {
+        ArgumentNullException.ThrowIfNull(testContext);
+
+        if (!DatabaseUtils.IsDatabaseEnabled(DatabaseTypes.SqlServer))
+        {
+            return;
+        }
+
+        using Context context = new(DatabaseTypes.SqlServer, DatabaseUtils.GetSqlServerConnectionString(SqlServerDatabaseName));
+        await context.Database.EnsureDeletedAsync(testContext.CancellationToken).ConfigureAwait(false);
     }
 
     #endregion test lifecycle
@@ -505,18 +531,15 @@ public class SqliteSqlServerEquivalenceTests
     /// <returns>The result.</returns>
     private async Task<T> ExecuteSqlAsync<T>(string databaseType, string sql, params string[] arguments)
     {
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
-            databaseType,
-            createNew: false,
-            customConfigurationActions: optionsBuilder =>
-            {
-                if (databaseType == DatabaseTypes.Sqlite)
-                {
-                    optionsBuilder.UseSqliteNoCaseReplacement();
-                }
-            })
-            .ConfigureAwait(false);
+        // On SQL Server the tests share the database made in ClassInitializeAsync, rather than each creating one of its own.
+        using Context context = databaseType == DatabaseTypes.SqlServer
+            ? new(DatabaseTypes.SqlServer, DatabaseUtils.GetSqlServerConnectionString(SqlServerDatabaseName))
+            : await DatabaseUtils.OpenDatabaseAsync(
+                this._testContext,
+                databaseType,
+                createNew: false,
+                customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement())
+                .ConfigureAwait(false);
 
         T result = await context.Database.ExecuteScalarAsync<T>(sql, this._testContext.CancellationToken, arguments).ConfigureAwait(false);
         return result;

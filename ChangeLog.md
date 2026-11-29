@@ -112,6 +112,7 @@
   * Fixed tests that couldn't fail: the `ExecuteUpdateState` per-context test (now on two contexts sharing a service provider, with a new test interleaving two contexts' calls), exception asserts that accepted a derived exception type, the `IsUniqueConstraintException` NOT NULL tests (now check the error code), a `nocase_like` row that couldn't show a case difference, and the `ExecuteInsertAsync` ignored-insert test, which relied on connection pooling.
   * The GetRows tests now also check the table, and `ExecuteDeleteGetRowsAsync` has a test for a failed delete. Added tests for `UseSqliteNoCaseReplacement` on a `SqliteConnection`, `NOCASE` columns after `SelectMany` and a projection, and subquery values from `First`, `Single`, `Last` and `ElementAt` (and their `OrDefault` versions).
   * Renamed the raw SQL `ExecuteInsertTests` to `ExecuteInsertRawSqlTests`, and a few tests whose names didn't match what they check; merged two duplicate `ExecutePagedQueryAsync` tests.
+  * Each SQL Server test now has its own database, named `DotDocEFCoreTests_<method name>` (plus `_#<n>` for the data row), instead of all tests sharing one. It's dropped after a test that passes and kept after a failure. The SQL Server tests that use an existing database (`createNew: false`) now create it if it's missing, so they no longer depend on an earlier test having created it.
 
 ### Version 6.0.0.16 - 08th September 2026
 

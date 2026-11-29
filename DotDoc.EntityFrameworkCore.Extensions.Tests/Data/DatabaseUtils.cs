@@ -8,6 +8,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using System.Reflection;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 
@@ -29,11 +30,25 @@ public static class DatabaseUtils
     public const string SqlServerConnectionStringVariable = "DOTDOC_EFCORE_TESTS_SQLSERVER";
 
     /// <summary>
-    /// The name of the test database.
+    /// The name of the test database (the SQLite file name; see <see cref="GetSqlServerTestDatabaseName"/> for SQL Server).
     /// </summary>
-    public const string TestDatabaseName = "DotDoc.EntityFrameworkCore.Extensions.Tests";
+    public const string SqliteTestDatabaseFileName = "DotDocEFCoreTests_.db";
+
+    /// <summary>
+    /// The prefix of each test's SQL Server database name.
+    /// </summary>
+    public const string SqlServerTestDatabaseNamePrefix = "DotDocEFCoreTests_";
 
     #endregion public constants
+
+    #region private fields
+
+    /// <summary>
+    /// The current test's SQL Server database, if it has used one, so it can be dropped afterwards.
+    /// </summary>
+    private static string? _sqlServerTestDatabaseName;
+
+    #endregion private fields
 
     #region public methods
 
@@ -114,18 +129,73 @@ public static class DatabaseUtils
     /// <summary>
     /// Get the connection string for a test database.
     /// </summary>
-    /// <param name="testContext">The MSTest test context. The SQLite database is a file in its <see cref="TestContext.TestTempDirectory"/>.</param>
+    /// <param name="testContext">
+    /// The MSTest test context. The SQLite database is a file in its <see cref="TestContext.TestTempDirectory"/>, and the SQL Server database
+    /// is named after the test (see <see cref="GetSqlServerTestDatabaseName"/>).
+    /// </param>
     /// <param name="databaseType">The type of database.</param>
     /// <returns>The connection string.</returns>
     /// <exception cref="AssertInconclusiveException">The database's tests are turned off.</exception>
     public static string GetConnectionString(TestContext testContext, string databaseType)
     {
-        return databaseType switch
+        ArgumentNullException.ThrowIfNull(testContext);
+
+        switch (databaseType)
         {
-            DatabaseTypes.Sqlite => GetSqliteConnectionString(Path.Combine(testContext.TestTempDirectory!, $"{TestDatabaseName}.db")),
-            DatabaseTypes.SqlServer => GetSqlServerConnectionString(TestDatabaseName),
-            _ => throw new UnsupportedDatabaseTypeException()
-        };
+            case DatabaseTypes.Sqlite:
+                return GetSqliteConnectionString(Path.Combine(testContext.TestTempDirectory!, SqliteTestDatabaseFileName));
+
+            case DatabaseTypes.SqlServer:
+                AssertDatabaseEnabledCore(DatabaseTypes.SqlServer);
+                return GetSqlServerConnectionString(GetSqlServerTestDatabaseName(testContext));
+
+            default:
+                throw new UnsupportedDatabaseTypeException();
+        }
+    }
+
+    /// <summary>
+    /// Get the name of a test's SQL Server database: <see cref="SqlServerTestDatabaseNamePrefix"/> followed by the test method's name and, for a
+    /// test with data rows, <c>_#</c> and the number of its data row (counting from 1, in the order they're declared in).
+    /// </summary>
+    /// <param name="testContext">The MSTest test context.</param>
+    /// <returns>The database name, e.g. <c>DotDocEFCoreTests_ExecuteDeleteGetCountAsync_Where_DeletesOnlyMatchingRowsAndReturnsCount_#4</c>.</returns>
+    /// <exception cref="InvalidOperationException">The test method or its data row can't be found, or one of its data rows has no DisplayName.</exception>
+    /// <remarks>
+    /// Each test (and data row) has its own database, so a database kept after a failed test is that test's, and two tests never share one.
+    /// The data rows of a test that gets them from <see cref="DynamicDataAttribute"/> share one database.
+    /// </remarks>
+    public static string GetSqlServerTestDatabaseName(TestContext testContext)
+    {
+        ArgumentNullException.ThrowIfNull(testContext);
+
+        int? dataRowNumber = GetDataRowNumber(testContext);
+
+        return dataRowNumber is null
+            ? $"{SqlServerTestDatabaseNamePrefix}{testContext.TestName}"
+            : $"{SqlServerTestDatabaseNamePrefix}{testContext.TestName}_#{dataRowNumber}";
+    }
+
+    /// <summary>
+    /// Drop the test's SQL Server database if the test used one and passed. A failed test's database is kept, so it can be looked at.
+    /// </summary>
+    /// <param name="testContext">The MSTest test context.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    public static async Task DropSqlServerTestDatabaseAsync(TestContext testContext)
+    {
+        ArgumentNullException.ThrowIfNull(testContext);
+
+        string? databaseName = _sqlServerTestDatabaseName;
+        _sqlServerTestDatabaseName = null;
+
+        if (databaseName is null || testContext.CurrentTestOutcome != UnitTestOutcome.Passed)
+        {
+            return;
+        }
+
+        // EnsureDeleted clears the connection pools and closes any open connections before dropping the database.
+        using Context context = new(DatabaseTypes.SqlServer, GetSqlServerConnectionString(databaseName));
+        await context.Database.EnsureDeletedAsync(testContext.CancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -173,7 +243,9 @@ public static class DatabaseUtils
     /// </remarks>
     public static void AssertDatabaseEnabled(TestContext testContext, string databaseType)
     {
-        _ = GetConnectionString(testContext, databaseType);
+        ArgumentNullException.ThrowIfNull(testContext);
+
+        AssertDatabaseEnabledCore(databaseType);
     }
 
     /// <summary>
@@ -264,6 +336,52 @@ public static class DatabaseUtils
     #endregion public methods
 
     #region private methods
+
+    /// <summary>
+    /// End the test as inconclusive if a database's tests are turned off.
+    /// </summary>
+    /// <param name="databaseType">The type of database.</param>
+    /// <exception cref="AssertInconclusiveException">The database's tests are turned off.</exception>
+    private static void AssertDatabaseEnabledCore(string databaseType)
+    {
+        if (!IsDatabaseEnabled(databaseType))
+        {
+            Assert.Inconclusive(databaseType == DatabaseTypes.Sqlite ? "The SQLite tests are turned off." : "The SQL Server tests are turned off.");
+        }
+    }
+
+    /// <summary>
+    /// Get the number of a test's data row, counting from 1 in the order the <see cref="DataRowAttribute"/>s are declared in.
+    /// </summary>
+    /// <param name="testContext">The MSTest test context.</param>
+    /// <returns>The data row number, or <see langword="null"/> if the test has no data rows.</returns>
+    /// <exception cref="InvalidOperationException">The test method or its data row can't be found, or one of its data rows has no DisplayName.</exception>
+    private static int? GetDataRowNumber(TestContext testContext)
+    {
+        MethodInfo method = typeof(DatabaseUtils).Assembly.GetType(testContext.FullyQualifiedTestClassName)?.GetMethod(testContext.TestName)
+            ?? throw new InvalidOperationException($"The test method {testContext.FullyQualifiedTestClassName}.{testContext.TestName} wasn't found.");
+
+        // MSTest doesn't give the test the data row's index, so the row is found by its display name, which every data row in this project has
+        // and is unique within its test. Reflection returns the attributes in the order they're declared in, so the number matches the row's
+        // place in the source.
+        DataRowAttribute[] dataRows = [.. method.GetCustomAttributes<DataRowAttribute>()];
+
+        if (dataRows.Length == 0)
+        {
+            return null;
+        }
+
+        if (dataRows.Any(dataRow => string.IsNullOrEmpty(dataRow.DisplayName)))
+        {
+            throw new InvalidOperationException($"A data row of {testContext.FullyQualifiedTestClassName}.{testContext.TestName} has no DisplayName. A value is needed to create the database name.");
+        }
+
+        int index = Array.FindIndex(dataRows, dataRow => dataRow.DisplayName == testContext.TestDisplayName);
+
+        return index >= 0
+            ? index + 1
+            : throw new InvalidOperationException($"The data row of {testContext.TestDisplayName} wasn't found.");
+    }
 
     /// <summary>
     /// Initialise the SQLite FreeText tables.
