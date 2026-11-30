@@ -4,8 +4,8 @@
 
 // This code contains parts adapted from the EF Core source code which is licensed under the Apache license.
 // See https://github.com/dotnet/efcore
+using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
 using DotDoc.EntityFrameworkCore.Extensions.ExecuteUpdate;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
@@ -266,20 +266,6 @@ internal sealed class SqliteCustomQueryGenerator : SqliteQuerySqlGenerator
     }
 
     /// <summary>
-    /// Throws a <see cref="NotSupportedException"/> if a table is configured not to use the RETURNING clause.
-    /// </summary>
-    /// <param name="tableExpression">The table being modified.</param>
-    /// <param name="methodName">The name of the extension method being called, used in the exception message.</param>
-    /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlReturningClause(false)</c>.</exception>
-    private static void ThrowIfReturningClauseNotUsed(TableExpression tableExpression, string methodName)
-    {
-        if (!tableExpression.GetEntityType().IsSqlReturningClauseUsed())
-        {
-            throw new NotSupportedException($"{methodName} requires the RETURNING clause, but the table {tableExpression.Name} is configured with UseSqlReturningClause(false).");
-        }
-    }
-
-    /// <summary>
     /// Determines whether a function is the <c>MATCH</c> of a <c>FreeTextSearch</c>, which has the stemming table name
     /// (or <see langword="null"/> if it doesn't use stemming) as a third argument.
     /// </summary>
@@ -325,7 +311,7 @@ internal sealed class SqliteCustomQueryGenerator : SqliteQuerySqlGenerator
         SelectExpression selectExpression = deleteExpression.SelectExpression;
 
         ThrowIfDeleteOperatorNotSupported(deleteExpression);
-        ThrowIfReturningClauseNotUsed(deleteExpression.Table, nameof(ExecuteUpdateExtensions.ExecuteDeleteGetRowsAsync));
+        deleteExpression.Table.Table.ThrowIfReturningClauseNotUsed(DatabaseTypes.Sqlite, nameof(ExecuteUpdateExtensions.ExecuteDeleteGetRowsAsync));
 
         this.Sql.Append("DELETE FROM ");
         this.Visit(deleteExpression.Table);
@@ -360,7 +346,7 @@ internal sealed class SqliteCustomQueryGenerator : SqliteQuerySqlGenerator
 
         if (getRow)
         {
-            ThrowIfReturningClauseNotUsed(updateExpression.Table, methodName);
+            updateExpression.Table.Table.ThrowIfReturningClauseNotUsed(DatabaseTypes.Sqlite, methodName);
         }
 
         IReadOnlyList<ColumnValueSetter> setters = updateExpression.GetDiscriminatorSetter(entityType) is { } discriminatorSetter
@@ -429,7 +415,7 @@ internal sealed class SqliteCustomQueryGenerator : SqliteQuerySqlGenerator
         SelectExpression selectExpression = updateExpression.SelectExpression;
 
         ThrowIfUpdateOperatorNotSupported(updateExpression);
-        ThrowIfReturningClauseNotUsed(updateExpression.Table, nameof(ExecuteUpdateExtensions.ExecuteUpdateGetRowsAsync));
+        updateExpression.Table.Table.ThrowIfReturningClauseNotUsed(DatabaseTypes.Sqlite, nameof(ExecuteUpdateExtensions.ExecuteUpdateGetRowsAsync));
 
         this.Sql.Append("UPDATE ");
 

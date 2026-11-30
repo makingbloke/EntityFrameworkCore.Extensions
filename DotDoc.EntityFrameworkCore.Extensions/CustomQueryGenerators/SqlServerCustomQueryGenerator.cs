@@ -4,8 +4,8 @@
 
 // This code contains parts adapted from the EF Core source code which is licensed under the Apache license.
 // See https://github.com/dotnet/efcore
+using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
 using DotDoc.EntityFrameworkCore.Extensions.ExecuteUpdate;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
@@ -212,20 +212,6 @@ internal sealed class SqlServerCustomQueryGenerator : SqlServerQuerySqlGenerator
     }
 
     /// <summary>
-    /// Throws a <see cref="NotSupportedException"/> if a table is configured not to use the OUTPUT clause.
-    /// </summary>
-    /// <param name="tableExpression">The table being modified.</param>
-    /// <param name="methodName">The name of the extension method being called, used in the exception message.</param>
-    /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c>.</exception>
-    private static void ThrowIfOutputClauseNotUsed(TableExpression tableExpression, string methodName)
-    {
-        if (!tableExpression.GetEntityType().IsSqlOutputClauseUsed())
-        {
-            throw new NotSupportedException($"{methodName} requires the OUTPUT clause, but the table {tableExpression.Name} is configured with UseSqlOutputClause(false).");
-        }
-    }
-
-    /// <summary>
     /// Generates SQL for a Delete expression that returns the deleted rows.
     /// </summary>
     /// <param name="deleteExpression">The delete expression.</param>
@@ -236,7 +222,7 @@ internal sealed class SqlServerCustomQueryGenerator : SqlServerQuerySqlGenerator
         SelectExpression selectExpression = deleteExpression.SelectExpression;
 
         ThrowIfDeleteOperatorNotSupported(deleteExpression);
-        ThrowIfOutputClauseNotUsed(deleteExpression.Table, nameof(ExecuteUpdateExtensions.ExecuteDeleteGetRowsAsync));
+        deleteExpression.Table.Table.ThrowIfReturningClauseNotUsed(DatabaseTypes.SqlServer, nameof(ExecuteUpdateExtensions.ExecuteDeleteGetRowsAsync));
 
         this.Sql.Append("DELETE ");
         this.GenerateTop(selectExpression);
@@ -279,7 +265,7 @@ internal sealed class SqlServerCustomQueryGenerator : SqlServerQuerySqlGenerator
 
         if (getRow)
         {
-            ThrowIfOutputClauseNotUsed(updateExpression.Table, methodName);
+            updateExpression.Table.Table.ThrowIfReturningClauseNotUsed(DatabaseTypes.SqlServer, methodName);
         }
 
         IReadOnlyList<ColumnValueSetter> setters = updateExpression.GetDiscriminatorSetter(entityType) is { } discriminatorSetter
@@ -352,7 +338,7 @@ internal sealed class SqlServerCustomQueryGenerator : SqlServerQuerySqlGenerator
         SelectExpression selectExpression = updateExpression.SelectExpression;
 
         ThrowIfUpdateOperatorNotSupported(updateExpression);
-        ThrowIfOutputClauseNotUsed(updateExpression.Table, nameof(ExecuteUpdateExtensions.ExecuteUpdateGetRowsAsync));
+        updateExpression.Table.Table.ThrowIfReturningClauseNotUsed(DatabaseTypes.SqlServer, nameof(ExecuteUpdateExtensions.ExecuteUpdateGetRowsAsync));
 
         this.Sql.Append("UPDATE ");
         this.GenerateTop(selectExpression);

@@ -437,6 +437,11 @@ public static partial class ExecuteUpdateExtensions
         _ = GetExecuteUpdateState(context, nameof(ExecuteUpsertGetRowsAsync));
         ThrowIfEntityTypeNotSupported(source, context, nameof(ExecuteUpsertGetRowsAsync));
 
+        // The update and the insert both need the RETURNING / OUTPUT clause to return their rows. The custom query generator checks it, but
+        // names the method it's writing SQL for (ExecuteUpdateGetRowsAsync), and only once the transaction has begun, so it's checked here.
+        FindEntityType(source, context)?.GetTableMappings().FirstOrDefault()?.Table
+            .ThrowIfReturningClauseNotUsed(context.Database.GetDatabaseType(), nameof(ExecuteUpsertGetRowsAsync));
+
         // The insert would reject an abstract entity type, but only when no row matches, so it's checked here so that the call fails whatever
         // the data. The insert's query shape is still only checked by the custom query generator when it writes the INSERT.
         _ = GetInsertEntityTypeName(source, context, nameof(ExecuteUpsertGetRowsAsync));

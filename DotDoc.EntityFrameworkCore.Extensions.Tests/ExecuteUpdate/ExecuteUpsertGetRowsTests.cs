@@ -336,8 +336,8 @@ public class ExecuteUpsertGetRowsTests
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>
-    /// No rows match, but the update runs first and needs the clause to return its rows, so it must throw before anything is
-    /// inserted, and must not leave its transaction open.
+    /// No rows match, but the update and the insert both need the clause to return their rows, so it must throw before anything is run
+    /// (before its transaction is begun), with its own name rather than the name of the method it calls to update the rows.
     /// </remarks>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"InsertNoReturningClause {DatabaseTypes.Sqlite}")]
@@ -345,14 +345,19 @@ public class ExecuteUpsertGetRowsTests
     public async Task ExecuteUpsertGetRowsAsync_InsertNoReturningClause_ThrowsNotSupportedException(string databaseType)
     {
         // ARRANGE
+        TransactionCountingInterceptor interceptor = new();
+
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customConfigurationActions: optionsBuilder => optionsBuilder
+                .UseExecuteUpdateExtensions()
+                .AddInterceptors(interceptor),
             customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.TurnOffReturningClause(modelBuilder, databaseType))
             .ConfigureAwait(false);
 
         IQueryable<TestTable1> source = context.TestTable1.Where(e => e.Id == -1);
+        interceptor.TransactionsStarted = 0;
 
         // ACT / ASSERT
         NotSupportedException exception = await Assert.ThrowsExactlyAsync<NotSupportedException>(
@@ -365,8 +370,9 @@ public class ExecuteUpsertGetRowsTests
             "Unexpected exception")
             .ConfigureAwait(false);
 
-        ExecuteUpdateTestUtils.AssertReturningClauseNotUsedException(exception, databaseType, nameof(ExecuteUpdateExtensions.ExecuteUpdateGetRowsAsync));
+        ExecuteUpdateTestUtils.AssertReturningClauseNotUsedException(exception, databaseType, nameof(ExecuteUpdateExtensions.ExecuteUpsertGetRowsAsync));
         ExecuteUpdateTestUtils.AssertStateCleared(context);
+        Assert.AreEqual(0, interceptor.TransactionsStarted, "A transaction was begun");
         Assert.IsNull(context.Database.CurrentTransaction, "The upsert transaction has not been disposed");
 
         int rowCount = await context.TestTable1.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
@@ -378,17 +384,24 @@ public class ExecuteUpsertGetRowsTests
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    /// <remarks>The updated rows can only be returned with the clause, so it must throw before anything is updated.</remarks>
+    /// <remarks>
+    /// The updated rows can only be returned with the clause, so it must throw before anything is run (before its transaction is begun),
+    /// with its own name rather than the name of the method it calls to update the rows.
+    /// </remarks>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"UpdateNoReturningClause {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"UpdateNoReturningClause {DatabaseTypes.SqlServer}")]
     public async Task ExecuteUpsertGetRowsAsync_UpdateNoReturningClause_ThrowsNotSupportedException(string databaseType)
     {
         // ARRANGE
+        TransactionCountingInterceptor interceptor = new();
+
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType,
-            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customConfigurationActions: optionsBuilder => optionsBuilder
+                .UseExecuteUpdateExtensions()
+                .AddInterceptors(interceptor),
             customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.TurnOffReturningClause(modelBuilder, databaseType))
             .ConfigureAwait(false);
 
@@ -397,6 +410,7 @@ public class ExecuteUpsertGetRowsTests
         await DatabaseUtils.CreateTestTableEntriesAsync(context, originalValue, 10, this._testContext.CancellationToken).ConfigureAwait(false);
 
         IQueryable<TestTable1> source = context.TestTable1.Where(e => e.Id >= 2 && e.Id < 5);
+        interceptor.TransactionsStarted = 0;
 
         // ACT / ASSERT
         NotSupportedException exception = await Assert.ThrowsExactlyAsync<NotSupportedException>(
@@ -409,8 +423,9 @@ public class ExecuteUpsertGetRowsTests
             "Unexpected exception")
             .ConfigureAwait(false);
 
-        ExecuteUpdateTestUtils.AssertReturningClauseNotUsedException(exception, databaseType, nameof(ExecuteUpdateExtensions.ExecuteUpdateGetRowsAsync));
+        ExecuteUpdateTestUtils.AssertReturningClauseNotUsedException(exception, databaseType, nameof(ExecuteUpdateExtensions.ExecuteUpsertGetRowsAsync));
         ExecuteUpdateTestUtils.AssertStateCleared(context);
+        Assert.AreEqual(0, interceptor.TransactionsStarted, "A transaction was begun");
         Assert.IsNull(context.Database.CurrentTransaction, "The upsert transaction has not been disposed");
 
         List<TestTable1> rows = await context.TestTable1

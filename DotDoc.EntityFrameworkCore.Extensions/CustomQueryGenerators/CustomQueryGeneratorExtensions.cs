@@ -161,6 +161,36 @@ internal static class CustomQueryGeneratorExtensions
         return expectedValues.SetEquals(values.Cast<SqlConstantExpression>().Select(value => value.Value));
     }
 
+    /// <summary>
+    /// Throws a <see cref="NotSupportedException"/> if a table is configured not to use the RETURNING (SQLite) / OUTPUT (SQL Server) clause,
+    /// which the methods that return the rows they change need.
+    /// </summary>
+    /// <param name="table">The table being changed.</param>
+    /// <param name="databaseType">The database type.</param>
+    /// <param name="methodName">The name of the extension method being called, used in the exception message.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="table"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">No entity type is mapped to the table.</exception>
+    /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlReturningClause(false)</c> (SQLite) / <c>UseSqlOutputClause(false)</c> (SQL Server).</exception>
+    public static void ThrowIfReturningClauseNotUsed(this ITableBase table, string? databaseType, string methodName)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+
+        // The setting is read from the first entity type mapped to the table (as GetEntityType without a name), so the generators and the
+        // upsert's own check, which starts from the entity type's table, agree for a table shared by several entity types.
+        IEntityType entityType = table.EntityTypeMappings.FirstOrDefault()?.TypeBase as IEntityType
+            ?? throw new InvalidOperationException($"No entity type is mapped to the table {table.Name}.");
+
+        if (databaseType == DatabaseTypes.Sqlite && !entityType.IsSqlReturningClauseUsed())
+        {
+            throw new NotSupportedException($"{methodName} requires the RETURNING clause, but the table {table.Name} is configured with UseSqlReturningClause(false).");
+        }
+
+        if (databaseType == DatabaseTypes.SqlServer && !entityType.IsSqlOutputClauseUsed())
+        {
+            throw new NotSupportedException($"{methodName} requires the OUTPUT clause, but the table {table.Name} is configured with UseSqlOutputClause(false).");
+        }
+    }
+
     #endregion public methods
 
     #region private methods
