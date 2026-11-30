@@ -508,7 +508,7 @@ internal static class SqliteUnicodeMethods
                 }
             }
 
-            // Mismatch, with no earlier % (or one that has already absorbed all of the value) there's no other way to match.
+            // Mismatch: with no earlier % (or one that has already absorbed all of the value), there's no other way to match.
             if (!hasPercent || percentValue.IsEmpty)
             {
                 return false;
@@ -537,9 +537,9 @@ internal static class SqliteUnicodeMethods
         }
 
         // Tried at every position after a %, so use IsPrefix, which fails fast (about 10 times quicker than comparing all the rest each time),
-        // and check anything it leaves is ignorable. IsPrefix never matches a literal of ignorable characters only, but those are still
-        // matched by the full compare at the end of the value. IsPrefix leaves trailing ignorable characters (such as a soft hyphen) out of matchLength,
-        // so the rest only needs to compare equal to nothing, not be empty.
+        // and check anything it leaves is ignorable. A literal of ignorable characters only is a prefix of anything, with a match length of 0, so
+        // the check of the rest decides it, as the full compare would. IsPrefix leaves trailing ignorable characters (such as a soft hyphen) out of
+        // matchLength, so the rest only needs to compare equal to nothing, not be empty.
         return Culture.CompareInfo.IsPrefix(value, literal, CompareOptions, out int matchLength)
             && (matchLength == value.Length || Culture.CompareInfo.Compare(value[matchLength..], [], CompareOptions) == 0);
     }

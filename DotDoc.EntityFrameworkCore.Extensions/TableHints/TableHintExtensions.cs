@@ -51,7 +51,7 @@ public static class TableHintExtensions
     /// <typeparam name="TSource">The type of the elements of <paramref name="source" />.</typeparam>
     /// <param name="source">The source query <see cref="IQueryable{TSource}" />.</param>
     /// <param name="buildAction">A method that adds the table hints for each entity type's table, e.g. <c>h => h.For&lt;Blog&gt;(SqlServerTableHints.NoLock).For&lt;Post&gt;(SqlServerTableHints.NoLock)</c>.</param>
-    /// <returns>An instance of the <typeparamref name="TSource"/> with the table hints applied.</returns>
+    /// <returns>The query, with the table hints added (unchanged on SQLite or a non-relational provider).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="buildAction"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="source"/> is not an EF Core query, or on SQL Server <paramref name="buildAction"/> adds no table hints, or a call to

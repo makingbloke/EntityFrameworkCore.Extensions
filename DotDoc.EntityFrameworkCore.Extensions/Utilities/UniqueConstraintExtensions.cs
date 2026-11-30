@@ -33,7 +33,7 @@ public static class UniqueConstraintExtensions
     /// Checks if an exception has been raised as a result of a unique constraint violation.
     /// </summary>
     /// <param name="ex">The exception to check.</param>
-    /// <returns><see langword="true"/> if the exception is a unique constraint violation else, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> if the exception is, or contains, a unique constraint violation; otherwise, <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="ex"/> is <see langword="null"/>.</exception>
     public static bool IsUniqueConstraintException(this Exception ex)
     {

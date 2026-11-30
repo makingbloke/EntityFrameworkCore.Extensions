@@ -15,53 +15,6 @@ Checked and found fine, so these don't need looking at again:
 * **Other utilities:** `ExecuteScalarAsync`, `CreateGuid`, `GetDbContext`, `IsUniqueConstraintException`, `DoesDatabaseExistAsync`, `GetDelimitedIdentifier`, translator plugin registration, `DatabaseType`, and the FreeText / Match translators.
 * **NOCASE replacement:** the `SqliteUnicodeMethods` functions (LIKE, instr, replace, trim, surrogate pairs, NULLs, the length limit), `GetMethodCollation`, the registration interceptor, the globalization-invariant check, and `UseCaseInsensitiveCollation`.
 
-#### Documentation
-
-56. **CLAUDE.md is out of date in three places** (medium, read).
-    * Line 42: "(interceptor, translator provider, query generator)" should say "translator plugin".
-    * Line 90: `UseCaseInsensitiveCollation` now puts NOCASE on every property stored as text (string, char, or value-converted to string), including complex type properties but not JSON ones, that has no collation yet, not "every string property".
-    * `NavigationParent` / `NavigationChild` are said to be added to the model only in the `SqliteNoCaseTranslatorTests` ones; `ExecuteDeleteGetRowsTests.cs:166` and `TableHintsTests.cs:736` add them too.
-57. **The 7.0.0.0 ChangeLog has entries for bugs that only existed during this release** (medium, read against 6.0.0.16, 2bdec06).
-    * Line 80 (`WITH ... INSERT ... SELECT` run twice): 6.0.0.16 threw before running anything; delete it (line 64 already covers non-SELECT SQL).
-    * Line 81 (`;WITH` threw "The SQL must contain a single statement"): that message didn't exist in 6.0.0.16; delete it, or fold `;WITH` into line 64.
-    * Line 91 (`EF.Functions.Like` allocating 270 KB a row): 6.0.0.16 had no `nocase_like`; delete it.
-    * Line 59: the `lower` / `upper` and "no such function: nocase_instr" clauses describe 7.0.0.0 only functions; reduce it to `NOCASE` only ignoring the case of ASCII letters.
-    * Line 84: the two sentences about the upserts' `HoldLock` / `UpdLock` hints describe hints added in 7.0.0.0 (line 15); remove them.
-    * Line 64: "Queries with a column that has no name ... can be paged on SQL Server too" describes a change to a change (6.0.0.16 didn't wrap the query); remove it.
-58. **Four ChangeLog breaking changes aren't marked** (medium, read).
-    * Line 56: with a retrying execution strategy, `ExecuteScalarAsync`, `ExecuteInsertAsync` and `ExecutePagedQueryAsync` inside a `BeginTransaction` transaction now throw an `InvalidOperationException`; this worked in 6.0.0.16. Make it its own ** Breaking Change ** entry.
-    * Line 64: SQL that isn't a SELECT used to throw an `InvalidOperationException` ("Unable to split query"); it now throws a `NotSupportedException` (or an `ArgumentException` for malformed SQL). Mark it, as line 92 is for `GetDelimitedIdentifier`.
-    * Line 64: on SQL Server, `ExecutePagedQueryAsync` with `*` or `table.*` in the select list and a column with no name (e.g. `SELECT *, COUNT(*) OVER () FROM T`) now fails with Msg 8155, as the count query selects from the query and can't name its columns; 6.0.0.16 replaced the select list with `COUNT(*)`, so it worked. Give every other column a name (documented on `ExecutePagedQueryAsync`).
-    * Line 97: `ExecuteUpsertGetCountAsync` on an entity type that EF Core reads from more than one table (TPT, or a TPC type with derived types) now throws a `NotSupportedException` even when a row matches; it used to update the row, and only failed when it had to insert. Split it out of the inheritance entry as its own ** Breaking Change ** entry.
-59. **Other ChangeLog fixes** (low, read).
-    * `** Breaking Change **` has spaces inside the asterisks, so it doesn't render bold (25 places in 7.0.0.0 and one in 6.0.0.13); older entries use `**Breaking Change**`.
-    * Line 67 ("The `Match` function now tells EF Core that a NULL search text gives a NULL result") describes the implementation; give the symptom or drop it.
-    * Line 25 says `REINDEX`; everywhere else says `REINDEX NOCASE`.
-    * Line 104: "UTF8" → "UTF-8".
-60. **XML docs that are missing something or wrong** (medium-low, read).
-    * The `FreeTextSearch` overloads and `Match` only document the `InvalidOperationException` for calling them directly. When the query is translated they also throw if `propertyReference` isn't a property mapped to a column, if `useStemming` / `languageTerm` isn't a constant or variable, or (SQLite, `useStemming: true`) if the column's table has no stemming table or more than one.
-    * `UseSqliteNoCaseReplacement(DbContextOptionsBuilder)`: the remarks don't say a connection that isn't a `SqliteConnection` (e.g. a profiling wrapper) throws an `InvalidOperationException` on its first command.
-    * `WithTableHints` `<returns>` (`TableHintExtensions.cs:54`): "An instance of the TSource with the table hints applied" → "The query, with the table hints added (unchanged on SQLite or a non-relational provider)."
-    * `ExecutePagedQueryAsync` (`ExecuteExtensions.cs:142/170`): the `NotSupportedException` list leaves out `FOR BROWSE`, which is also rejected.
-61. **ReadMe fixes** (low, read).
-    * Line 51: FTS5's porter tokeniser only strips suffixes, so searching for swim finds swims and swimming, not swam or swum; also "a FTS table" → "an FTS table" and "content less" → "contentless".
-    * Line 19: ".Net 11.0" → ".NET 11". Line 55: "from ModelCreating" → "from OnModelCreating".
-62. **Library comments out of date with the code** (low, read; the IsPrefix one reproduced).
-    * `ExecuteUpdateState.cs:64`: "SqlQueryRaw" → "FromSqlRaw", and missing "to" ("Escape any curly braces, to stop FromSqlRaw treating them as parameter placeholders."); line 58 summary "Set the Query Result." → "Set the captured SQL and parameters."
-    * `ExecuteUpdateInterceptor.cs:13` and `:32`: only the GetRows methods and `ExecuteInsertGetRowAsync` are captured, not "ExecuteDelete / ExecuteInsert and ExecuteUpdate"; "while a ...GetRows method is running" → "while a GetRows / GetRow method is running".
-    * `SqliteUnicodeMethods.IsLikeEndMatch` (lines 540-541): "IsPrefix never matches a literal of ignorable characters only" is wrong (it matches with a length of 0; the result is still right, as the compare at the end of the value catches it).
-63. **Library typos** (low, read).
-    * `SqlServerCustomQueryGenerator.cs:417`: "The action to perform on each action." → "...on each item."
-    * `TableHintsBuilder.cs:137`: "...the same name and schema so, ensure we only add hints once." → "...the same name and schema, so ensure we only add hints once."; line 119: "Null table hints values" → "Null table hint values".
-    * `SqliteUnicodeFunctionNames.cs:11-12`: "In SQLite collation and function names are case insensitive but, the standard seems to be..." → "In SQLite, collation and function names are case insensitive, but the standard seems to be...".
-    * `SqliteUnicodeMethods.cs:511`: "Mismatch, with no earlier % (...) there's no other way to match." → "Mismatch: with no earlier % (...), there's no other way to match."
-    * `FreeTextSearchExtensions.cs:31`: "Use the Free Text Extensions." → "Use the Free Text Search Extensions."
-    * `FreeTextSearchDbFunctionsExtensions.cs:20`: "The MethodInfo for the extension Methods." → "The MethodInfo values for the extension methods."; `MatchDbFunctionsExtensions.cs:19`: "values" → "value".
-    * `UniqueConstraintExtensions.cs:36`: "is a unique constraint violation else, false" → "is, or contains, a unique constraint violation; otherwise, false".
-    * `GetDbContextExtensions.cs:58`: `cref="IQueryable{TSource}"` → `cref="IQueryable"` (the parameter isn't generic); `PagedQueryResult.cs:17`: `PagedQueryResult{Source}` → `{TSource}`.
-    * `SqliteFreeTextSearchTranslator.cs:48`: "...has no stemming table set." → "...has no stemming table set, or more than one."
-    * `SqlServerFreeTextSearchTranslator.cs:15` and its plugin (line 10): "SqlServer" → "SQL Server"; `SqliteNoCaseTranslator.cs:444`: "Linq" → "LINQ".
-
 #### Tests
 
 64. **A SQLite test fails instead of being inconclusive when SQLite is turned off** (medium, reproduced with both databases off).

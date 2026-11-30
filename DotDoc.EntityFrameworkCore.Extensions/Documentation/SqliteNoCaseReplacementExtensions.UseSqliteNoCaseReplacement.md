@@ -122,6 +122,10 @@ A value with an explicit collation that EF Core reads from a subquery (e.g. a Gr
 sorting and grouping, as SQLite keeps it, but Contains, StartsWith and the other methods on it don't ignore case, as its collation can't
 be seen there. Give it the collation where the method is called, e.g. `EF.Functions.Collate(key, "NOCASE").StartsWith(value)`.
 
+The connection EF Core uses must be a SqliteConnection, as that's where the collation and functions are registered. A connection that
+wraps one (e.g. a profiling wrapper) throws an [System\.InvalidOperationException](https://learn.microsoft.com/en-us/dotnet/api/system.invalidoperationexception 'System\.InvalidOperationException') naming its type on its first command, rather than
+NOCASE silently staying ASCII only.
+
 Connection pooling: Microsoft.Data.Sqlite pools connections by default, with one pool per connection string. Once a connection that uses
 UseSqliteNoCaseReplacement has been opened with a connection string, every later connection with the same connection string must use it too.
 That includes every DbContext, any SqliteConnection opened directly (by calling [UseSqliteNoCaseReplacement\(this SqliteConnection\)](SqliteNoCaseReplacementExtensions.UseSqliteNoCaseReplacement#DotDoc.EntityFrameworkCore.Extensions.CaseInsensitivity.SqliteNoCaseReplacementExtensions.UseSqliteNoCaseReplacement(thisMicrosoft.Data.Sqlite.SqliteConnection) 'DotDoc\.EntityFrameworkCore\.Extensions\.CaseInsensitivity\.SqliteNoCaseReplacementExtensions\.UseSqliteNoCaseReplacement\(this Microsoft\.Data\.Sqlite\.SqliteConnection\)')

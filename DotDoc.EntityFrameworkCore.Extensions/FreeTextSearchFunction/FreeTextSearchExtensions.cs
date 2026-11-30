@@ -28,7 +28,7 @@ public static class FreeTextSearchExtensions
     #region public methods
 
     /// <summary>
-    /// Use the Free Text Extensions.
+    /// Use the Free Text Search Extensions.
     /// </summary>
     /// <param name="optionsBuilder">The builder being used to configure the context.</param>
     /// <returns>The same builder instance so multiple calls can be chained.</returns>

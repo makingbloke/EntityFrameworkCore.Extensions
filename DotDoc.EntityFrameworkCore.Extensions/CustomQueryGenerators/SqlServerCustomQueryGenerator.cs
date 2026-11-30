@@ -400,7 +400,7 @@ internal sealed class SqlServerCustomQueryGenerator : SqlServerQuerySqlGenerator
     /// </summary>
     /// <typeparam name="T">The item type.</typeparam>
     /// <param name="items">The items.</param>
-    /// <param name="generationAction">The action to perform on each action.</param>
+    /// <param name="generationAction">The action to perform on each item.</param>
     /// <param name="joinAction">The action to join one item to another.</param>
     private void GenerateList<T>(IReadOnlyList<T> items, Action<T> generationAction, Action<IRelationalCommandBuilder> joinAction)
     {

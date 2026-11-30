@@ -116,7 +116,7 @@ public sealed class TableHintsBuilder
 
         if (hints.Any(th => th is null))
         {
-            throw new ArgumentException("Null table hints values are not supported", nameof(tableHints));
+            throw new ArgumentException("Null table hint values are not supported", nameof(tableHints));
         }
 
         // An entity type can be mapped to a table, a view or both (EF Core reads it from the view and writes it to the table),
@@ -134,7 +134,7 @@ public sealed class TableHintsBuilder
             this._tableHints.Add(new(tableKey, hints));
         }
 
-        // In EF Core it is valid to have a table and a view with the same name and schema so, ensure we only add hints once.
+        // In EF Core it is valid to have a table and a view with the same name and schema, so ensure we only add hints once.
         if (viewKey is not null && viewKey != tableKey)
         {
             this._tableHints.Add(new(viewKey, hints));

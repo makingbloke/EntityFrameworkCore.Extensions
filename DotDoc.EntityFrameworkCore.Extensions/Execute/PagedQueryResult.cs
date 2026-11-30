@@ -14,7 +14,7 @@ public sealed record class PagedQueryResult<TSource>
     #region internal constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="PagedQueryResult{Source}"/> class.
+    /// Initializes a new instance of the <see cref="PagedQueryResult{TSource}"/> class.
     /// </summary>
     /// <param name="page">The page number.</param>
     /// <param name="pageSize">The page size.</param>

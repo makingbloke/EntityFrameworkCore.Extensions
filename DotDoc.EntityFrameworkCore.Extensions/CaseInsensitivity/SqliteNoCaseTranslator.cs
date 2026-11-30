@@ -441,7 +441,7 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     private string? GetCollation(IColumnBase column)
     {
         // The collation is read from the property mapped to the column, of an entity type or a complex type, in the design-time model
-        // (the runtime model doesn't keep collations). We don't use Linq here to save on memory allocation.
+        // (the runtime model doesn't keep collations). We don't use LINQ here to save on memory allocation.
         IModel designTimeModel = this._designTimeModel.Model;
         IReadOnlyList<IColumnMappingBase> mappings = column.PropertyMappings;
 

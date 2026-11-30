@@ -8,7 +8,7 @@ namespace DotDoc.EntityFrameworkCore.Extensions.CaseInsensitivity;
 /// SQLite Unicode Function Names.
 /// </summary>
 /// <remarks>
-/// In SQLite collation and function names are case insensitive but, the standard seems to be
+/// In SQLite, collation and function names are case insensitive, but the standard seems to be
 /// collation names in upper case and function names in lower. I've kept to that.
 /// </remarks>
 internal static class SqliteUnicodeFunctionNames

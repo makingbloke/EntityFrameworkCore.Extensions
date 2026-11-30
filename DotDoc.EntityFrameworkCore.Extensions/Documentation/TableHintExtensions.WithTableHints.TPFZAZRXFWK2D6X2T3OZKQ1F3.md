@@ -32,7 +32,7 @@ A method that adds the table hints for each entity type's table, e\.g\. `h => h.
 
 #### Returns
 [System\.Linq\.IQueryable&lt;](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable-1 'System\.Linq\.IQueryable\`1')[TSource](TableHintExtensions.WithTableHints.TPFZAZRXFWK2D6X2T3OZKQ1F3#DotDoc.EntityFrameworkCore.Extensions.TableHints.TableHintExtensions.WithTableHints_TSource_(thisSystem.Linq.IQueryable_TSource_,System.Action_DotDoc.EntityFrameworkCore.Extensions.TableHints.TableHintsBuilder_).TSource 'DotDoc\.EntityFrameworkCore\.Extensions\.TableHints\.TableHintExtensions\.WithTableHints\<TSource\>\(this System\.Linq\.IQueryable\<TSource\>, System\.Action\<DotDoc\.EntityFrameworkCore\.Extensions\.TableHints\.TableHintsBuilder\>\)\.TSource')[&gt;](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable-1 'System\.Linq\.IQueryable\`1')  
-An instance of the [TSource](TableHintExtensions.WithTableHints.TPFZAZRXFWK2D6X2T3OZKQ1F3#DotDoc.EntityFrameworkCore.Extensions.TableHints.TableHintExtensions.WithTableHints_TSource_(thisSystem.Linq.IQueryable_TSource_,System.Action_DotDoc.EntityFrameworkCore.Extensions.TableHints.TableHintsBuilder_).TSource 'DotDoc\.EntityFrameworkCore\.Extensions\.TableHints\.TableHintExtensions\.WithTableHints\<TSource\>\(this System\.Linq\.IQueryable\<TSource\>, System\.Action\<DotDoc\.EntityFrameworkCore\.Extensions\.TableHints\.TableHintsBuilder\>\)\.TSource') with the table hints applied\.
+The query, with the table hints added \(unchanged on SQLite or a non\-relational provider\)\.
 
 #### Exceptions
 

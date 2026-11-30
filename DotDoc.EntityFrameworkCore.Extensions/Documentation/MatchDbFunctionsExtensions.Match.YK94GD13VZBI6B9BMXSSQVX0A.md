@@ -35,4 +35,5 @@ A [System\.Boolean](https://learn.microsoft.com/en-us/dotnet/api/system.boolean 
 #### Exceptions
 
 [System\.InvalidOperationException](https://learn.microsoft.com/en-us/dotnet/api/system.invalidoperationexception 'System\.InvalidOperationException')  
-The method is called directly, rather than translated to SQL as part of an EF Core query \(e\.g\. because the query has switched to client evaluation\)\.
+The method is called directly, rather than translated to SQL as part of an EF Core query \(e\.g\. because the query has switched to client
+evaluation\), or, when the query is translated, [propertyReference](MatchDbFunctionsExtensions.Match.YK94GD13VZBI6B9BMXSSQVX0A#DotDoc.EntityFrameworkCore.Extensions.MatchFunction.MatchDbFunctionsExtensions.Match(thisMicrosoft.EntityFrameworkCore.DbFunctions,string,object).propertyReference 'DotDoc\.EntityFrameworkCore\.Extensions\.MatchFunction\.MatchDbFunctionsExtensions\.Match\(this Microsoft\.EntityFrameworkCore\.DbFunctions, string, object\)\.propertyReference') isn't a property mapped to a column\.

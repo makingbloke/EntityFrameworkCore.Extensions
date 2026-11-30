@@ -16,7 +16,7 @@ The API documentation, generated from the code comments, is in the [wiki](https:
 
 ## Pre-Requisites
 
-The library and tests use .Net 11.0 and Entity Framework Core v11. 
+The library and tests use .NET 11 and Entity Framework Core v11. 
 
 ## Upgrading to 7.0.0.0
 
@@ -48,11 +48,11 @@ This provides methods for database independent free text searching (meaning the 
 
 * In SQL Server a full text catalogue must be created and a full text index created for each field to be searched.  
 
-* In SQLite the table being searched must be a FTS table (content less or external content tables are supported). If stemming (searching by the root of an English word e.g. searching for Swim will find Swim, Swam, Swum etc) is required then an identical table must be configured (using the porter tokeniser) and populated with the same data.  
+* In SQLite the table being searched must be an FTS table (contentless or external content tables are supported). If stemming (searching by the root of an English word, e.g. searching for swim will find swims and swimming; the porter tokeniser only strips suffixes, so it won't find swam or swum) is required then an identical table must be configured (using the porter tokeniser) and populated with the same data.  
 
 * In SQLite the non-stemming table must be associated with the stemming table using the SetStemmingTable annotation (see example below). The stemming table must have the same column names as the non-stemming table. It doesn't need to be in the model, unless you want to read or write it with EF Core (the example below configures it so that rows can be added to it).  
 
-**from ModelCreating in Context.cs**  
+**from OnModelCreating in Context.cs**  
 
 ```
 // Setup the model for the FreeText and FreeText_Stemming tables.

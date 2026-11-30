@@ -16,7 +16,7 @@ public static class MatchDbFunctionsExtensions
     #region internal fields
 
     /// <summary>
-    /// The <see cref="MethodInfo"/> values for the Match method.
+    /// The <see cref="MethodInfo"/> value for the Match method.
     /// </summary>
     internal static readonly MethodInfo MatchMethod = typeof(MatchDbFunctionsExtensions)
         .GetMethod(nameof(Match), [typeof(DbFunctions), typeof(string), typeof(object)])!;
@@ -32,7 +32,10 @@ public static class MatchDbFunctionsExtensions
     /// <param name="freeText">The text that will be searched for in the property.</param>
     /// <param name="propertyReference">The property on which the search will be performed.</param>
     /// <returns>A <see cref="bool"/> value indicating whether the text exists in the property.</returns>
-    /// <exception cref="InvalidOperationException">The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client evaluation).</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client
+    /// evaluation), or, when the query is translated, <paramref name="propertyReference"/> isn't a property mapped to a column.
+    /// </exception>
     public static bool Match(
         this DbFunctions dbFunctions,
         string freeText,

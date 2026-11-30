@@ -55,13 +55,13 @@ internal sealed class ExecuteUpdateState : IResettableService
     }
 
     /// <summary>
-    /// Set the Query Result.
+    /// Set the captured SQL and parameters.
     /// </summary>
     /// <param name="sql">The Sql Statement.</param>
     /// <param name="parameters">The Sql Parameters.</param>
     public void SetQuery(string sql, DbParameter[] parameters)
     {
-        // When setting the SQL make sure we escape any curly braces stop SqlQueryRaw treating them as parameters.
+        // Escape any curly braces, to stop FromSqlRaw treating them as parameter placeholders.
         this.Sql = sql
             .Replace("{", "{{")
             .Replace("}", "}}");

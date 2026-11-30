@@ -78,6 +78,11 @@ public static class SqliteNoCaseReplacementExtensions
     /// be seen there. Give it the collation where the method is called, e.g. <c>EF.Functions.Collate(key, "NOCASE").StartsWith(value)</c>.
     /// </para>
     /// <para>
+    /// The connection EF Core uses must be a SqliteConnection, as that's where the collation and functions are registered. A connection that
+    /// wraps one (e.g. a profiling wrapper) throws an <see cref="InvalidOperationException"/> naming its type on its first command, rather than
+    /// NOCASE silently staying ASCII only.
+    /// </para>
+    /// <para>
     /// Connection pooling: Microsoft.Data.Sqlite pools connections by default, with one pool per connection string. Once a connection that uses
     /// UseSqliteNoCaseReplacement has been opened with a connection string, every later connection with the same connection string must use it too.
     /// That includes every DbContext, any SqliteConnection opened directly (by calling <see cref="UseSqliteNoCaseReplacement(SqliteConnection)"/>

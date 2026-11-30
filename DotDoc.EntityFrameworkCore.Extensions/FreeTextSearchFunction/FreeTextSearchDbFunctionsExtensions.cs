@@ -17,7 +17,7 @@ public static class FreeTextSearchDbFunctionsExtensions
     #region internal fields
 
     /// <summary>
-    /// The <see cref="MethodInfo"/> for the extension Methods.
+    /// The <see cref="MethodInfo"/> values for the extension methods.
     /// </summary>
     internal static readonly MethodInfo[] FreeTextSearchMethods =
     [
@@ -45,7 +45,10 @@ public static class FreeTextSearchDbFunctionsExtensions
     /// <param name="propertyReference">The property on which the search will be performed.</param>
     /// <param name="freeText">The text that will be searched for in the property.</param>
     /// <returns>A <see cref="bool"/> value indicating whether the text exists in the property.</returns>
-    /// <exception cref="InvalidOperationException">The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client evaluation).</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client
+    /// evaluation), or, when the query is translated, <paramref name="propertyReference"/> isn't a property mapped to a column.
+    /// </exception>
     /// <remarks>
     /// <paramref name="freeText"/> is passed to the database's own full-text search, so it must follow that database's syntax, and the same
     /// text can give different results on each database.
@@ -64,7 +67,12 @@ public static class FreeTextSearchDbFunctionsExtensions
     /// <param name="freeText">The text that will be searched for in the property.</param>
     /// <param name="useStemming">A value indicating whether stemming will be used when searching. It must be a constant or a variable, not a column or an expression that uses one.</param>
     /// <returns>A <see cref="bool"/> value indicating whether the text exists in the property.</returns>
-    /// <exception cref="InvalidOperationException">The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client evaluation).</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client
+    /// evaluation), or, when the query is translated, <paramref name="propertyReference"/> isn't a property mapped to a column,
+    /// <paramref name="useStemming"/> isn't a constant or a variable, or (SQLite) <paramref name="useStemming"/> is <see langword="true"/> and
+    /// the column's table has no stemming table set (<c>SetStemmingTable</c>), or more than one.
+    /// </exception>
     /// <remarks>
     /// <paramref name="freeText"/> is passed to the database's own full-text search, so it must follow that database's syntax, and the same
     /// text can give different results on each database.
@@ -84,7 +92,11 @@ public static class FreeTextSearchDbFunctionsExtensions
     /// <param name="freeText">The text that will be searched for in the property.</param>
     /// <param name="languageTerm">A Language ID from the sys.syslanguages table (SQL Server only). It must be a constant or a variable, not a column or an expression that uses one.</param>
     /// <returns>A <see cref="bool"/> value indicating whether the text exists in the property.</returns>
-    /// <exception cref="InvalidOperationException">The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client evaluation).</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client
+    /// evaluation), or, when the query is translated, <paramref name="propertyReference"/> isn't a property mapped to a column, or
+    /// <paramref name="languageTerm"/> isn't a constant or a variable.
+    /// </exception>
     /// <remarks>
     /// <paramref name="freeText"/> is passed to the database's own full-text search, so it must follow that database's syntax, and the same
     /// text can give different results on each database.
@@ -105,7 +117,12 @@ public static class FreeTextSearchDbFunctionsExtensions
     /// <param name="useStemming">A value indicating whether stemming will be used when searching. It must be a constant or a variable, not a column or an expression that uses one.</param>
     /// <param name="languageTerm">A Language ID from the sys.syslanguages table (SQL Server only). It must be a constant or a variable, not a column or an expression that uses one.</param>
     /// <returns>A <see cref="bool"/> value indicating whether the text exists in the property.</returns>
-    /// <exception cref="InvalidOperationException">The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client evaluation).</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The method is called directly, rather than translated to SQL as part of an EF Core query (e.g. because the query has switched to client
+    /// evaluation), or, when the query is translated, <paramref name="propertyReference"/> isn't a property mapped to a column,
+    /// <paramref name="useStemming"/> or <paramref name="languageTerm"/> isn't a constant or a variable, or (SQLite) <paramref name="useStemming"/>
+    /// is <see langword="true"/> and the column's table has no stemming table set (<c>SetStemmingTable</c>), or more than one.
+    /// </exception>
     /// <remarks>
     /// <paramref name="freeText"/> is passed to the database's own full-text search, so it must follow that database's syntax, and the same
     /// text can give different results on each database.

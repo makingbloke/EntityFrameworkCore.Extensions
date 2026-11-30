@@ -10,7 +10,8 @@ using System.Data.Common;
 namespace DotDoc.EntityFrameworkCore.Extensions.ExecuteUpdate;
 
 /// <summary>
-/// Interceptor used to capture ExecuteDelete / ExecuteInsert and ExecuteUpdate queries and stop them executing.
+/// Interceptor used to capture the SQL of the methods that return the rows they change (the GetRows methods and ExecuteInsertGetRowAsync),
+/// and stop it executing.
 /// </summary>
 internal sealed class ExecuteUpdateInterceptor : DbCommandInterceptor
 {
@@ -29,7 +30,7 @@ internal sealed class ExecuteUpdateInterceptor : DbCommandInterceptor
     public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
         // Only ExecuteUpdate / ExecuteDelete commands can be captured, so the command source is checked first and the state isn't looked up for
-        // any other command (migrations, raw SQL...). The state's query type is only set while a ...GetRows method is running, so that command is
+        // any other command (migrations, raw SQL...). The state's query type is only set while a GetRows / GetRow method is running, so that command is
         // captured, its SQL stored in the state and its execution suppressed.
         if (!result.HasResult
             && eventData.CommandSource is CommandSource.ExecuteUpdate or CommandSource.ExecuteDelete

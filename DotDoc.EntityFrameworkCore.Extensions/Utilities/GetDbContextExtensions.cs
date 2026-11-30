@@ -53,9 +53,9 @@ public static class GetDbContextExtensions
     }
 
     /// <summary>
-    /// Gets the <see cref="DbContext"/> object that is used by the specified <see cref="IQueryable{T}"/>.
+    /// Gets the <see cref="DbContext"/> object that is used by the specified <see cref="IQueryable"/>.
     /// </summary>
-    /// <param name="source">The source query <see cref="IQueryable{TSource}" />.</param>
+    /// <param name="source">The source query <see cref="IQueryable" />.</param>
     /// <returns><see cref="DbContext"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>

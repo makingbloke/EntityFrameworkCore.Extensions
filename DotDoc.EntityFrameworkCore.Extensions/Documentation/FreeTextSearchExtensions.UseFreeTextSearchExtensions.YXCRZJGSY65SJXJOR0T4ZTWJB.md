@@ -3,7 +3,7 @@
 
 ## FreeTextSearchExtensions\.UseFreeTextSearchExtensions\(this DbContextOptionsBuilder\) Method
 
-Use the Free Text Extensions\.
+Use the Free Text Search Extensions\.
 
 ```csharp
 public static Microsoft.EntityFrameworkCore.DbContextOptionsBuilder UseFreeTextSearchExtensions(this Microsoft.EntityFrameworkCore.DbContextOptionsBuilder optionsBuilder);

@@ -139,7 +139,7 @@ public static class ExecuteExtensions
     /// <exception cref="ArgumentNullException"><paramref name="database"/> or <paramref name="sql"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The SQL is empty, contains more than one statement, or has an unclosed quote, comment or bracket.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="page"/> is negative, or <paramref name="pageSize"/> is zero or negative.</exception>
-    /// <exception cref="NotSupportedException">The SQL is not a SELECT query, is already paged (e.g. it has a LIMIT or OFFSET clause), or uses a clause that can't be paged (SQL Server TOP, FOR XML or FOR JSON).</exception>
+    /// <exception cref="NotSupportedException">The SQL is not a SELECT query, is already paged (e.g. it has a LIMIT or OFFSET clause), or uses a clause that can't be paged (SQL Server TOP, FOR XML, FOR JSON or FOR BROWSE).</exception>
     /// <exception cref="UnsupportedDatabaseTypeException">The database provider is not SQLite or SQL Server.</exception>
     /// <remarks>
     /// On SQL Server, if the select list (the first one, for a set operation) contains <c>*</c> or <c>table.*</c>, every other column must have a
@@ -172,7 +172,7 @@ public static class ExecuteExtensions
     /// <exception cref="ArgumentNullException"><paramref name="database"/>, <paramref name="sql"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The SQL is empty, contains more than one statement, or has an unclosed quote, comment or bracket.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="page"/> is negative, or <paramref name="pageSize"/> is zero or negative.</exception>
-    /// <exception cref="NotSupportedException">The SQL is not a SELECT query, is already paged (e.g. it has a LIMIT or OFFSET clause), or uses a clause that can't be paged (SQL Server TOP, FOR XML or FOR JSON).</exception>
+    /// <exception cref="NotSupportedException">The SQL is not a SELECT query, is already paged (e.g. it has a LIMIT or OFFSET clause), or uses a clause that can't be paged (SQL Server TOP, FOR XML, FOR JSON or FOR BROWSE).</exception>
     /// <exception cref="UnsupportedDatabaseTypeException">The database provider is not SQLite or SQL Server.</exception>
     /// <remarks>
     /// On SQL Server, if the select list (the first one, for a set operation) contains <c>*</c> or <c>table.*</c>, every other column must have a

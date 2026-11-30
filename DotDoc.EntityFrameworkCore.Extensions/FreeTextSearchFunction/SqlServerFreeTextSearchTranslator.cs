@@ -12,7 +12,7 @@ using System.Reflection;
 namespace DotDoc.EntityFrameworkCore.Extensions.FreeTextSearchFunction;
 
 /// <summary>
-/// SqlServer FreeTextSearch Function Translator.
+/// SQL Server FreeTextSearch Function Translator.
 /// </summary>
 internal sealed class SqlServerFreeTextSearchTranslator : IMethodCallTranslator
 {

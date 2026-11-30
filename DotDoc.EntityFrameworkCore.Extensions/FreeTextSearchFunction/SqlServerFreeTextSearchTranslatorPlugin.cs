@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Query;
 namespace DotDoc.EntityFrameworkCore.Extensions.FreeTextSearchFunction;
 
 /// <summary>
-/// SqlServer FreeTextSearch Function Translator Plugin.
+/// SQL Server FreeTextSearch Function Translator Plugin.
 /// </summary>
 internal sealed class SqlServerFreeTextSearchTranslatorPlugin : IMethodCallTranslatorPlugin
 {

@@ -6,7 +6,7 @@
 | Overloads | |
 | :--- | :--- |
 | [GetDbContext\(this DatabaseFacade\)](GetDbContextExtensions.GetDbContext#DotDoc.EntityFrameworkCore.Extensions.Utilities.GetDbContextExtensions.GetDbContext(thisMicrosoft.EntityFrameworkCore.Infrastructure.DatabaseFacade) 'DotDoc\.EntityFrameworkCore\.Extensions\.Utilities\.GetDbContextExtensions\.GetDbContext\(this Microsoft\.EntityFrameworkCore\.Infrastructure\.DatabaseFacade\)') | Gets the [Microsoft\.EntityFrameworkCore\.DbContext](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext 'Microsoft\.EntityFrameworkCore\.DbContext') object that is used by the specified [Microsoft\.EntityFrameworkCore\.Infrastructure\.DatabaseFacade](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.infrastructure.databasefacade 'Microsoft\.EntityFrameworkCore\.Infrastructure\.DatabaseFacade')\. |
-| [GetDbContext\(this IQueryable\)](GetDbContextExtensions.GetDbContext#DotDoc.EntityFrameworkCore.Extensions.Utilities.GetDbContextExtensions.GetDbContext(thisSystem.Linq.IQueryable) 'DotDoc\.EntityFrameworkCore\.Extensions\.Utilities\.GetDbContextExtensions\.GetDbContext\(this System\.Linq\.IQueryable\)') | Gets the [Microsoft\.EntityFrameworkCore\.DbContext](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext 'Microsoft\.EntityFrameworkCore\.DbContext') object that is used by the specified [System\.Linq\.IQueryable&lt;&gt;](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable-1 'System\.Linq\.IQueryable\`1')\. |
+| [GetDbContext\(this IQueryable\)](GetDbContextExtensions.GetDbContext#DotDoc.EntityFrameworkCore.Extensions.Utilities.GetDbContextExtensions.GetDbContext(thisSystem.Linq.IQueryable) 'DotDoc\.EntityFrameworkCore\.Extensions\.Utilities\.GetDbContextExtensions\.GetDbContext\(this System\.Linq\.IQueryable\)') | Gets the [Microsoft\.EntityFrameworkCore\.DbContext](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext 'Microsoft\.EntityFrameworkCore\.DbContext') object that is used by the specified [System\.Linq\.IQueryable](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable 'System\.Linq\.IQueryable')\. |
 
 <a name='DotDoc.EntityFrameworkCore.Extensions.Utilities.GetDbContextExtensions.GetDbContext(thisMicrosoft.EntityFrameworkCore.Infrastructure.DatabaseFacade)'></a>
 
@@ -38,7 +38,7 @@ The [Microsoft\.EntityFrameworkCore\.Infrastructure\.DatabaseFacade](https://lea
 
 ## GetDbContextExtensions\.GetDbContext\(this IQueryable\) Method
 
-Gets the [Microsoft\.EntityFrameworkCore\.DbContext](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext 'Microsoft\.EntityFrameworkCore\.DbContext') object that is used by the specified [System\.Linq\.IQueryable&lt;&gt;](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable-1 'System\.Linq\.IQueryable\`1')\.
+Gets the [Microsoft\.EntityFrameworkCore\.DbContext](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext 'Microsoft\.EntityFrameworkCore\.DbContext') object that is used by the specified [System\.Linq\.IQueryable](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable 'System\.Linq\.IQueryable')\.
 
 ```csharp
 public static Microsoft.EntityFrameworkCore.DbContext GetDbContext(this System.Linq.IQueryable source);
@@ -49,7 +49,7 @@ public static Microsoft.EntityFrameworkCore.DbContext GetDbContext(this System.L
 
 `source` [System\.Linq\.IQueryable](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable 'System\.Linq\.IQueryable')
 
-The source query [System\.Linq\.IQueryable&lt;&gt;](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable-1 'System\.Linq\.IQueryable\`1')\.
+The source query [System\.Linq\.IQueryable](https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable 'System\.Linq\.IQueryable')\.
 
 #### Returns
 [Microsoft\.EntityFrameworkCore\.DbContext](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext 'Microsoft\.EntityFrameworkCore\.DbContext')  
