@@ -152,7 +152,7 @@ internal sealed class SqliteCustomQueryGenerator : SqliteQuerySqlGenerator
     }
 
     /// <inheritdoc/>
-    /// <exception cref="InvalidOperationException">For <c>ExecuteInsertAsync</c> or <c>ExecuteInsertGetRowAsync</c>, the query is more than the table; for <c>ExecuteUpdateGetRowsAsync</c>, the query uses an operator that can't be used in the update.</exception>
+    /// <exception cref="InvalidOperationException">For <c>ExecuteInsertAsync</c> or <c>ExecuteInsertGetRowAsync</c>, the query is more than the table or a value reads a column of the table; for <c>ExecuteUpdateGetRowsAsync</c>, the query uses an operator that can't be used in the update.</exception>
     /// <exception cref="NotSupportedException">For <c>ExecuteInsertGetRowAsync</c> or <c>ExecuteUpdateGetRowsAsync</c>, the table is configured with <c>UseSqlReturningClause(false)</c>.</exception>
     protected override Expression VisitUpdate(UpdateExpression updateExpression)
     {
@@ -332,7 +332,7 @@ internal sealed class SqliteCustomQueryGenerator : SqliteQuerySqlGenerator
     /// </summary>
     /// <param name="updateExpression">The update expression.</param>
     /// <param name="getRow">A value indicating whether the SQL should return the inserted row.</param>
-    /// <exception cref="InvalidOperationException">The query is more than the table (e.g. it has a <c>Where</c> or <c>OrderBy</c>).</exception>
+    /// <exception cref="InvalidOperationException">The query is more than the table (e.g. it has a <c>Where</c> or <c>OrderBy</c>), or a value reads a column of the table.</exception>
     /// <exception cref="NotSupportedException"><paramref name="getRow"/> is <see langword="true"/> and the table is configured with <c>UseSqlReturningClause(false)</c>.</exception>
     private void GenerateInsert(UpdateExpression updateExpression, bool getRow)
     {
@@ -343,6 +343,7 @@ internal sealed class SqliteCustomQueryGenerator : SqliteQuerySqlGenerator
         IEntityType entityType = updateExpression.Table.GetEntityType(this._entityTypeName);
 
         ThrowIfInsertSourceNotTable(updateExpression, entityType, methodName);
+        updateExpression.ThrowIfInsertValueReadsColumn(methodName);
 
         if (getRow)
         {

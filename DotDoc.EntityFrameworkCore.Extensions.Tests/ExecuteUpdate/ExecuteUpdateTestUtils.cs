@@ -169,6 +169,16 @@ internal static class ExecuteUpdateTestUtils
     }
 
     /// <summary>
+    /// Get the message of the exception thrown when an insert into <see cref="TestTable1"/> has a value that reads <see cref="TestTable1.TestField"/>.
+    /// </summary>
+    /// <param name="methodName">The name of the insert method the SQL is generated for.</param>
+    /// <returns>The message.</returns>
+    internal static string GetValueReadsColumnMessage(string methodName)
+    {
+        return $"{methodName} cannot use a value that reads a column of the table being inserted into ({nameof(TestTable1)}.{nameof(TestTable1.TestField)}), as an insert has no row to read it from. For an upsert, set the insert's values with insertSetPropertyCalls.";
+    }
+
+    /// <summary>
     /// Turn off the RETURNING (SQLite) / OUTPUT (SQL Server) clause for <see cref="TestTable1"/>.
     /// </summary>
     /// <param name="modelBuilder">The model builder.</param>

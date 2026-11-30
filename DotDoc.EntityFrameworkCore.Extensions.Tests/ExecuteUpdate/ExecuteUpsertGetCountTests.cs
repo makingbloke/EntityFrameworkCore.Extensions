@@ -1461,5 +1461,47 @@ public class ExecuteUpsertGetCountTests
         Assert.AreEqual("Spaniel", dog.Breed, "Unexpected breed");
     }
 
+    /// <summary>
+    /// Test ExecuteUpsertGetCountAsync inserting a record with update parameters only, when an update value reads a column.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Without insert parameters the insert uses the update's, but an insert has no row to read a column from, so it must throw a clear exception,
+    /// and leave no transaction open and nothing inserted.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"NoRowUpdateValueReadsColumn {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"NoRowUpdateValueReadsColumn {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteUpsertGetCountAsync_NoRowUpdateValueReadsColumn_ThrowsInvalidOperationException(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions())
+            .ConfigureAwait(false);
+
+        await DatabaseUtils.CreateTestTableEntriesAsync(context, "Original TestValue", 1, cancellationToken).ConfigureAwait(false);
+
+        IQueryable<TestTable1> source = context.TestTable1.Where(e => e.Id == -1);
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => source.ExecuteUpsertGetCountAsync(
+                updateSetPropertyCalls: builder => builder.SetProperty(e => e.TestField, e => e.TestField + " Updated"),
+                cancellationToken: cancellationToken),
+            "Unexpected exception")
+            .ConfigureAwait(false);
+
+        Assert.AreEqual(ExecuteUpdateTestUtils.GetValueReadsColumnMessage(nameof(ExecuteUpdateExtensions.ExecuteInsertAsync)), exception.Message, "Unexpected exception message");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        int rowCount = await context.TestTable1.CountAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(1, rowCount, "A row was inserted");
+    }
+
     #endregion ExecuteUpsertGetCountAsync tests
 }

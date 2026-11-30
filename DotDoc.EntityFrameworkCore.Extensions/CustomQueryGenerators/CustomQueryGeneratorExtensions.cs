@@ -162,6 +162,29 @@ internal static class CustomQueryGeneratorExtensions
     }
 
     /// <summary>
+    /// Throws an <see cref="InvalidOperationException"/> if the value of one of an insert's setters reads a column of the table being inserted into.
+    /// </summary>
+    /// <param name="updateExpression">The update expression the insert is generated from.</param>
+    /// <param name="methodName">The name of the extension method being called, used in the exception message.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="updateExpression"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">A setter's value reads a column of the table being inserted into.</exception>
+    public static void ThrowIfInsertValueReadsColumn(this UpdateExpression updateExpression, string methodName)
+    {
+        ArgumentNullException.ThrowIfNull(updateExpression);
+
+        // The insert is written as INSERT ... VALUES, which has no row, so a value that reads a column of the table (e.g. x => x.Value + 1, or a
+        // subquery correlated with the row) would be written with the table's alias, which the database rejects ("no such column" on SQLite).
+        // EF Core gives every table in a query its own alias, so a subquery on the same table has a different one and isn't caught.
+        foreach (ColumnValueSetter setter in updateExpression.ColumnValueSetters)
+        {
+            if (TableColumnFinder.Find(setter.Value, updateExpression.Table.Alias) is { } column)
+            {
+                throw new InvalidOperationException($"{methodName} cannot use a value that reads a column of the table being inserted into ({updateExpression.Table.Name}.{column.Name}), as an insert has no row to read it from. For an upsert, set the insert's values with insertSetPropertyCalls.");
+            }
+        }
+    }
+
+    /// <summary>
     /// Throws a <see cref="NotSupportedException"/> if a table is configured not to use the RETURNING (SQLite) / OUTPUT (SQL Server) clause,
     /// which the methods that return the rows they change need.
     /// </summary>
@@ -208,4 +231,74 @@ internal static class CustomQueryGeneratorExtensions
     }
 
     #endregion private methods
+
+    #region private TableColumnFinder class
+
+    /// <summary>
+    /// Finds a column of a table, by the table's alias, in a SQL expression.
+    /// </summary>
+    private sealed class TableColumnFinder : ExpressionVisitor
+    {
+        #region private fields
+
+        /// <summary>
+        /// The alias of the table whose columns are looked for.
+        /// </summary>
+        private readonly string _tableAlias;
+
+        /// <summary>
+        /// The first column of the table found, or <see langword="null"/> if none has been found.
+        /// </summary>
+        private ColumnExpression? _column;
+
+        #endregion private fields
+
+        #region private constructors
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TableColumnFinder"/> class.
+        /// </summary>
+        /// <param name="tableAlias">The alias of the table whose columns are looked for.</param>
+        private TableColumnFinder(string tableAlias)
+        {
+            this._tableAlias = tableAlias;
+        }
+
+        #endregion private constructors
+
+        #region public methods
+
+        /// <summary>
+        /// Finds the first column of a table in a SQL expression.
+        /// </summary>
+        /// <param name="expression">The SQL expression.</param>
+        /// <param name="tableAlias">The alias of the table.</param>
+        /// <returns>The column, or <see langword="null"/> if the expression doesn't read a column of the table.</returns>
+        public static ColumnExpression? Find(Expression expression, string tableAlias)
+        {
+            TableColumnFinder finder = new(tableAlias);
+            finder.Visit(expression);
+            return finder._column;
+        }
+
+        #endregion public methods
+
+        #region protected methods
+
+        /// <inheritdoc/>
+        protected override Expression VisitExtension(Expression node)
+        {
+            if (this._column is null && node is ColumnExpression column && column.TableAlias == this._tableAlias)
+            {
+                this._column = column;
+                return node;
+            }
+
+            return base.VisitExtension(node);
+        }
+
+        #endregion protected methods
+    }
+
+    #endregion private TableColumnFinder class
 }

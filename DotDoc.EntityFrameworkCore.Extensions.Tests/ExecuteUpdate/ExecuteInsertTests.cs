@@ -736,5 +736,40 @@ public class ExecuteInsertTests
         Assert.AreEqual(0, rowCount, "Unexpected count");
     }
 
+    /// <summary>
+    /// Test ExecuteInsertAsync with a value that reads a column.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>An insert has no row to read a column from, so it must throw a clear exception before anything is run, rather than the database's own error.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"ValueReadsColumn {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"ValueReadsColumn {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertAsync_ValueReadsColumn_ThrowsInvalidOperationException(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions())
+            .ConfigureAwait(false);
+
+        await DatabaseUtils.CreateTestTableEntriesAsync(context, "Original TestValue", 1, cancellationToken).ConfigureAwait(false);
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => context.TestTable1.ExecuteInsertAsync(builder => builder.SetProperty(e => e.TestField, e => e.TestField + " Copy"), cancellationToken),
+            "Unexpected exception")
+            .ConfigureAwait(false);
+
+        Assert.AreEqual(ExecuteUpdateTestUtils.GetValueReadsColumnMessage(nameof(ExecuteUpdateExtensions.ExecuteInsertAsync)), exception.Message, "Unexpected exception message");
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        int rowCount = await context.TestTable1.CountAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(1, rowCount, "A row was inserted");
+    }
+
     #endregion ExecuteInsertAsync tests
 }
