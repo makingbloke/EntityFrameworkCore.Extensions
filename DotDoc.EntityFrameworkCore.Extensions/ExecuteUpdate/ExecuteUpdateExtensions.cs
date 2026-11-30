@@ -191,8 +191,8 @@ public static partial class ExecuteUpdateExtensions
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
     /// For an entity type in a table-per-hierarchy inheritance hierarchy, the discriminator is set to the entity type's value, as <c>SaveChanges</c> does,
-    /// unless <paramref name="setPropertyCalls"/> sets it. The row returned doesn't include related entities, even ones the model includes
-    /// automatically (<c>AutoInclude</c>).
+    /// unless <paramref name="setPropertyCalls"/> sets it.
+    /// The row returned doesn't include related entities, even ones the model includes automatically (<c>AutoInclude</c>).
     /// </remarks>
     public static async Task<TSource> ExecuteInsertGetRowAsync<TSource>(this IQueryable<TSource> source, Action<UpdateSettersBuilder<TSource>> setPropertyCalls, CancellationToken cancellationToken = default)
         where TSource : class
@@ -420,8 +420,8 @@ public static partial class ExecuteUpdateExtensions
     /// On SQL Server the update uses table hints (HoldLock, UpdLock) to lock the rows matching the query's Where clause (including
     /// the range where a missing row would go) until the transaction ends, so a second upsert for the same row waits instead of also inserting. This means that
     /// table hints in the IQueryable are not supported for upsert on SQL Server, and the columns in the query's Where clause should be indexed, otherwise a larger
-    /// range (possibly the whole table) is locked for the duration of the transaction. The rows returned don't include related entities, even ones
-    /// the model includes automatically (<c>AutoInclude</c>).
+    /// range (possibly the whole table) is locked for the duration of the transaction.
+    /// The rows returned don't include related entities, even ones the model includes automatically (<c>AutoInclude</c>).
     /// </remarks>
     public static async Task<IList<TSource>> ExecuteUpsertGetRowsAsync<TSource>(this IQueryable<TSource> source, Action<UpdateSettersBuilder<TSource>> updateSetPropertyCalls, Action<UpdateSettersBuilder<TSource>>? insertSetPropertyCalls = null, CancellationToken cancellationToken = default)
         where TSource : class

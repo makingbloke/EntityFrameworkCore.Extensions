@@ -320,5 +320,37 @@ public class ExecuteInsertRawSqlTests
         Assert.AreEqual(newId, id, "Invalid Id");
     }
 
+    /// <summary>
+    /// Test ExecuteInsertAsync with a database provider that isn't SQLite or SQL Server.
+    /// </summary>
+    /// <param name="overload">The overload to call.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Uses the EF Core in-memory provider. No database is opened. The exception must name the method's parameter, not an internal one.</remarks>
+    [TestMethod]
+    [DataRow("FormattableString", DisplayName = "UnsupportedProvider FormattableString")]
+    [DataRow("string", DisplayName = "UnsupportedProvider string")]
+    public async Task ExecuteInsertAsync_UnsupportedProvider_ThrowsUnsupportedDatabaseTypeException(string overload)
+    {
+        // ARRANGE
+        DbContextOptions options = new DbContextOptionsBuilder()
+            .UseInMemoryDatabase(nameof(this.ExecuteInsertAsync_UnsupportedProvider_ThrowsUnsupportedDatabaseTypeException))
+            .Options;
+
+        using DbContext context = new(options);
+        string value = "TestValue";
+        FormattableString formattableSql = $"INSERT INTO TestTable1 (TestField) VALUES ({value})";
+
+        Func<Task> action = overload switch
+        {
+            "FormattableString" => () => context.Database.ExecuteInsertAsync<long>(formattableSql, this._testContext.CancellationToken),
+            "string" => () => context.Database.ExecuteInsertAsync<long>("INSERT INTO TestTable1 (TestField) VALUES ({0})", this._testContext.CancellationToken, value),
+            _ => throw new ArgumentException($"Unknown overload {overload}", nameof(overload))
+        };
+
+        // ACT / ASSERT
+        UnsupportedDatabaseTypeException exception = await Assert.ThrowsExactlyAsync<UnsupportedDatabaseTypeException>(action, "Unexpected exception").ConfigureAwait(false);
+        Assert.AreEqual("database", exception.ParamName, "Unexpected parameter name");
+    }
+
     #endregion ExecuteInsertAsync tests
 }

@@ -34,7 +34,15 @@ internal static class ExecuteMethods
     /// <exception cref="UnsupportedDatabaseTypeException">The database provider is not SQLite or SQL Server.</exception>
     public static async Task<T> ExecuteInsertAsync<T>(DatabaseFacade database, string sql, IEnumerable<object?> parameters, CancellationToken cancellationToken)
     {
-        T id = await ExecuteScalarAsync<T>(database, GetLastInsertId(database.GetDatabaseType(), sql), parameters, cancellationToken).ConfigureAwait(false);
+        string? databaseType = database.GetDatabaseType();
+
+        // Checked here, so the exception names the caller's parameter rather than GetLastInsertId's.
+        if (databaseType is not (DatabaseTypes.Sqlite or DatabaseTypes.SqlServer))
+        {
+            throw new UnsupportedDatabaseTypeException(nameof(database));
+        }
+
+        T id = await ExecuteScalarAsync<T>(database, GetLastInsertId(databaseType, sql), parameters, cancellationToken).ConfigureAwait(false);
         return id;
     }
 
@@ -77,6 +85,14 @@ internal static class ExecuteMethods
     public static async Task<PagedQueryResult<TSource>> ExecutePagedQueryAsync<TSource>(DatabaseFacade database, string sql, IEnumerable<object?> parameters, long page, long pageSize, CancellationToken cancellationToken)
         where TSource : class
     {
+        string? databaseType = database.GetDatabaseType();
+
+        // Checked here, so the exception names the caller's parameter rather than SqlDialect.For's.
+        if (databaseType is not (DatabaseTypes.Sqlite or DatabaseTypes.SqlServer))
+        {
+            throw new UnsupportedDatabaseTypeException(nameof(database));
+        }
+
         // Setup a list to hold the page query parameters and add two values for the limit and offset.
         List<object?> pageParameters = [.. parameters, 0, 0];
 
@@ -84,7 +100,7 @@ internal static class ExecuteMethods
         int offsetParamPos = pageParameters.Count - 1;
 
         // Split the query into its parts (ignoring comments, strings and quoted identifiers) and build the count and page queries from them.
-        SqlDialect dialect = SqlDialect.For(database.GetDatabaseType());
+        SqlDialect dialect = SqlDialect.For(databaseType);
         SqlQueryShape shape = dialect.Analyse(sql);
 
         string countSql = dialect.BuildCountSql(shape);

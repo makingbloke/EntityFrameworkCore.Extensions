@@ -44,14 +44,9 @@ public sealed class UnsupportedDatabaseTypeException : ArgumentException
     /// <exception cref="UnsupportedDatabaseTypeException"><paramref name="databaseType"/> is not SQLite or SQL Server.</exception>
     public static void ThrowIfInvalidDatabaseType(string? databaseType, [CallerArgumentExpression(nameof(databaseType))] string? paramName = null)
     {
-        switch (databaseType)
+        if (databaseType is not (DatabaseTypes.Sqlite or DatabaseTypes.SqlServer))
         {
-            case DatabaseTypes.Sqlite:
-            case DatabaseTypes.SqlServer:
-                break;
-
-            default:
-                throw new UnsupportedDatabaseTypeException(paramName);
+            throw new UnsupportedDatabaseTypeException(paramName);
         }
     }
 

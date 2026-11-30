@@ -37,9 +37,6 @@ Checked and found fine, so these don't need looking at again:
 53. **`Trim(new char[0])` on a NOCASE column loses NOCASE, unlike `Trim()`** (low, reproduced).
     * **Why:** `TranslateTrim` only accepts a non-empty `char[]` (line 431), so an empty one, which means "trim white space" in .NET, falls through to EF Core's `trim(x)` without `COLLATE NOCASE`: `e.Name.Trim(new char[0]) == "BODY ÉCOLE"` gives 0, `Trim()` gives 1.
     * **Fix:** treat an empty `char[]` constant like no arguments.
-54. **`UnsupportedDatabaseTypeException.ParamName` names an internal parameter** (low, read).
-    * **Why:** on an unsupported provider, `ExecuteInsertAsync` and `ExecutePagedQueryAsync` throw with `ParamName = "databaseType"` (from `ExecuteMethods.GetLastInsertId` and `SqlDialect.For`), but their parameter is `database`. `CreateGuid` and the `Use...` methods already use the public name.
-    * **Fix:** check the provider in the public methods (or `ExecuteMethods`) first and throw `new UnsupportedDatabaseTypeException(nameof(database))`.
 55. **The upserts' error messages name the inner method** (low, reproduced).
     * **Why:** the generators' messages use the method that generated the SQL, so `ExecuteUpsertGetRowsAsync` on a table with `UseSqlReturningClause(false)` says "ExecuteUpdateGetRowsAsync requires the RETURNING clause..." (pinned by `ExecuteUpsertGetRowsTests.cs:367/411`), after a transaction has been started.
     * **Fix (optional):** check the RETURNING / OUTPUT setting up front in the upserts, with the upsert's own name.

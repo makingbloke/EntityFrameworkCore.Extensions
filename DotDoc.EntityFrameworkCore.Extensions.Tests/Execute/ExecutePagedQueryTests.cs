@@ -730,6 +730,38 @@ public class ExecutePagedQueryTests
         Assert.IsTrue(result.Result.All(r => r.Id < 8), "A row didn't match the parameter");
     }
 
+    /// <summary>
+    /// Test ExecutePagedQueryAsync with a database provider that isn't SQLite or SQL Server.
+    /// </summary>
+    /// <param name="overload">The overload to call.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Uses the EF Core in-memory provider. No database is opened. The exception must name the method's parameter, not an internal one.</remarks>
+    [TestMethod]
+    [DataRow("FormattableString", DisplayName = "UnsupportedProvider FormattableString")]
+    [DataRow("string", DisplayName = "UnsupportedProvider string")]
+    public async Task ExecutePagedQueryAsync_UnsupportedProvider_ThrowsUnsupportedDatabaseTypeException(string overload)
+    {
+        // ARRANGE
+        DbContextOptions options = new DbContextOptionsBuilder()
+            .UseInMemoryDatabase(nameof(this.ExecutePagedQueryAsync_UnsupportedProvider_ThrowsUnsupportedDatabaseTypeException))
+            .Options;
+
+        using DbContext context = new(options);
+        long id = 1;
+        FormattableString formattableSql = $"SELECT * FROM TestTable1 WHERE Id > {id}";
+
+        Func<Task> action = overload switch
+        {
+            "FormattableString" => () => context.Database.ExecutePagedQueryAsync<TestTable1>(formattableSql, 0, 10, this._testContext.CancellationToken),
+            "string" => () => context.Database.ExecutePagedQueryAsync<TestTable1>("SELECT * FROM TestTable1 WHERE Id > {0}", 0, 10, this._testContext.CancellationToken, id),
+            _ => throw new ArgumentException($"Unknown overload {overload}", nameof(overload))
+        };
+
+        // ACT / ASSERT
+        UnsupportedDatabaseTypeException exception = await Assert.ThrowsExactlyAsync<UnsupportedDatabaseTypeException>(action, "Unexpected exception").ConfigureAwait(false);
+        Assert.AreEqual("database", exception.ParamName, "Unexpected parameter name");
+    }
+
     #endregion ExecutePagedQueryAsync tests
 
     #region private methods

@@ -65,5 +65,5 @@ The upsert enlists in an existing transaction, or creates one, then executes the
 On SQL Server the update uses table hints \(HoldLock, UpdLock\) to lock the rows matching the query's Where clause \(including
 the range where a missing row would go\) until the transaction ends, so a second upsert for the same row waits instead of also inserting\. This means that
 table hints in the IQueryable are not supported for upsert on SQL Server, and the columns in the query's Where clause should be indexed, otherwise a larger
-range \(possibly the whole table\) is locked for the duration of the transaction\. The rows returned don't include related entities, even ones
-the model includes automatically \(`AutoInclude`\)\.
+range \(possibly the whole table\) is locked for the duration of the transaction\.
+The rows returned don't include related entities, even ones the model includes automatically \(`AutoInclude`\)\.
