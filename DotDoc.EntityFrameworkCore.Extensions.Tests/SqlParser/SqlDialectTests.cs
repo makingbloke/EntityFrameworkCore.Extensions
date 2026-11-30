@@ -361,24 +361,6 @@ public class SqlDialectTests
     }
 
     /// <summary>
-    /// Test SqlDialect.BuildPagedSql with SQL Server TOP queries, which can't be paged because SQL Server doesn't allow TOP and OFFSET / FETCH together.
-    /// </summary>
-    /// <param name="sql">The SQL.</param>
-    [TestMethod]
-    [DataRow("SELECT TOP 5 * FROM T ORDER BY a", DisplayName = "SqlServerTop TOP")]
-    [DataRow("SELECT ALL TOP (5) * FROM T", DisplayName = "SqlServerTop ALL TOP")]
-    [DataRow("SELECT TOP (5) WITH TIES * FROM T ORDER BY a", DisplayName = "SqlServerTop TOP WITH TIES")]
-    public void BuildPagedSql_SqlServerTop_ThrowsNotSupportedException(string sql)
-    {
-        // ARRANGE
-        SqlDialect dialect = SqlDialect.For(DatabaseTypes.SqlServer);
-        SqlQueryShape shape = dialect.Analyse(sql);
-
-        // ACT / ASSERT
-        Assert.ThrowsExactly<NotSupportedException>(() => dialect.BuildPagedSql(shape, 1, 2), "Unexpected exception");
-    }
-
-    /// <summary>
     /// Test SqlDialect.BuildCountSql and BuildPagedSql with a Null SqlQueryShape Shape parameter.
     /// </summary>
     /// <param name="databaseType">The database type.</param>
@@ -396,6 +378,28 @@ public class SqlDialectTests
     }
 
     #endregion BuildCountSql and BuildPagedSql tests
+
+    #region BuildPagedSql tests
+
+    /// <summary>
+    /// Test SqlDialect.BuildPagedSql with SQL Server TOP queries, which can't be paged because SQL Server doesn't allow TOP and OFFSET / FETCH together.
+    /// </summary>
+    /// <param name="sql">The SQL.</param>
+    [TestMethod]
+    [DataRow("SELECT TOP 5 * FROM T ORDER BY a", DisplayName = "SqlServerTop TOP")]
+    [DataRow("SELECT ALL TOP (5) * FROM T", DisplayName = "SqlServerTop ALL TOP")]
+    [DataRow("SELECT TOP (5) WITH TIES * FROM T ORDER BY a", DisplayName = "SqlServerTop TOP WITH TIES")]
+    public void BuildPagedSql_SqlServerTop_ThrowsNotSupportedException(string sql)
+    {
+        // ARRANGE
+        SqlDialect dialect = SqlDialect.For(DatabaseTypes.SqlServer);
+        SqlQueryShape shape = dialect.Analyse(sql);
+
+        // ACT / ASSERT
+        Assert.ThrowsExactly<NotSupportedException>(() => dialect.BuildPagedSql(shape, 1, 2), "Unexpected exception");
+    }
+
+    #endregion BuildPagedSql tests
 
     #region private methods
 

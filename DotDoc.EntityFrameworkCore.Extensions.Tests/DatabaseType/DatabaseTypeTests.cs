@@ -68,7 +68,7 @@ public class DatabaseTypeTests
     public void GetDatabaseType_DatabaseFacade_ReturnsDatabaseType(string databaseType)
     {
         // ARRANGE
-        using Context context = new(databaseType, "Dummy");
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
 
         // ACT
         string? actualDatabaseType = context.Database.GetDatabaseType();
@@ -112,7 +112,7 @@ public class DatabaseTypeTests
     public void GetDatabaseType_MigrationBuilder_ReturnsDatabaseType(string databaseType)
     {
         // ARRANGE
-        using Context context = new(databaseType, "Dummy");
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
         MigrationBuilder migrationBuilder = new(context.Database.ProviderName);
 
         // ACT

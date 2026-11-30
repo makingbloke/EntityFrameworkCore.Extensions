@@ -85,7 +85,7 @@ public class ExecutePagedQueryTests
     public async Task ExecutePagedQueryAsync_NullFormattableSql_ThrowsArgumentNullException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         FormattableString sql = null!;
         long page = 0;
@@ -107,7 +107,7 @@ public class ExecutePagedQueryTests
     public async Task ExecutePagedQueryAsync_NullOrEmptyStringSql_ThrowsArgumentException(string sql, Type exceptionType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         long page = 0;
         long pageSize = 1;
@@ -125,7 +125,7 @@ public class ExecutePagedQueryTests
     public async Task ExecutePagedQueryAsync_NegativePageWithFormattableSql_ThrowsArgumentOutOfRangeException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         FormattableString sql = $"dummy";
         long page = -1;
@@ -143,7 +143,7 @@ public class ExecutePagedQueryTests
     public async Task ExecutePagedQueryAsync_NegativePageWithStringSql_ThrowsArgumentOutOfRangeException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         string sql = "dummy";
         long page = -1;
@@ -164,7 +164,7 @@ public class ExecutePagedQueryTests
     public async Task ExecutePagedQueryAsync_InvalidPageSizeWithFormattableSql_ThrowsArgumentOutOfRangeException(long pageSize)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         FormattableString sql = $"dummy";
         long page = 0;
@@ -184,7 +184,7 @@ public class ExecutePagedQueryTests
     public async Task ExecutePagedQueryAsync_InvalidPageSizeWithStringSql_ThrowsArgumentOutOfRangeException(long pageSize)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         string sql = "dummy";
         long page = 0;
@@ -449,7 +449,7 @@ public class ExecutePagedQueryTests
     public async Task ExecutePagedQueryAsync_NullParameters_ThrowsArgumentNullException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         string sql = "SELECT * FROM TestTable1";
         long page = 0;

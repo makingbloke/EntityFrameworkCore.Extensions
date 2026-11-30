@@ -314,7 +314,7 @@ public class ExecuteInsertTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         Action<UpdateSettersBuilder<TestTable1>> setPropertyCalls = new(builder => builder.SetProperty(e => e.TestField, "Inserted TestValue"));

@@ -446,7 +446,7 @@ public class TableHintsTests
     public void WithTableHints_SqlServerNoUseTableHintExtensions_ThrowsInvalidOperationException()
     {
         // ARRANGE
-        using Context context = new(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy");
+        using Context context = new(DatabaseTypes.SqlServer, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer));
 
         // ACT / ASSERT
         InvalidOperationException exception = Assert.ThrowsExactly<InvalidOperationException>(() => context.TestTable1.WithTableHints(tableHints => tableHints.For<TestTable1>(SqlServerTableHints.NoLock)), "Unexpected exception");
@@ -467,7 +467,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions());
 
         string tableHintClause = $"WITH ({SqlServerTableHints.NoLock})";
@@ -494,7 +494,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder =>
             {
                 optionsBuilder.UseTableHintExtensions();
@@ -515,7 +515,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         Action<TableHintsBuilder> buildAction = null!;
@@ -533,7 +533,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         // ACT / ASSERT
@@ -549,7 +549,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         IEnumerable<ITableHint> tableHints = null!;
@@ -567,7 +567,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         // ACT / ASSERT
@@ -584,7 +584,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions(),
             modelBuilder => modelBuilder.Entity<TestFieldValue>().HasNoKey().ToSqlQuery("SELECT TestField FROM TestTable1"));
 
@@ -601,7 +601,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         // ACT / ASSERT
@@ -772,7 +772,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         IQueryable<TestTable1> query = context.TestTable1
@@ -793,7 +793,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions(),
             modelBuilder => modelBuilder.Entity<TestFieldValue>().HasNoKey().ToView("TestFieldView", "views"));
 
@@ -816,7 +816,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions(),
             modelBuilder => modelBuilder.Entity<TestFieldValue>().HasNoKey().ToTable("TestFieldTable", "dbo").ToView("TestFieldView", "views"));
 
@@ -839,7 +839,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions(),
             modelBuilder => modelBuilder.Entity<TestFieldValue>().HasNoKey().ToTable("TestFieldTable", "dbo").ToView("TestFieldView", "views"));
 
@@ -865,7 +865,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions(),
             modelBuilder => modelBuilder.Entity<TestFieldValue>().HasNoKey().ToTable("TestField", "dbo").ToView("TestField", "dbo"));
 
@@ -892,7 +892,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions(),
             modelBuilder => modelBuilder.Entity<TestFieldValue>().HasNoKey().ToView("TestFieldView", "views"));
 
@@ -917,7 +917,7 @@ public class TableHintsTests
         // ARRANGE
         using Context context = new(
             DatabaseTypes.SqlServer,
-            "Server=localhost;Initial Catalog=Dummy",
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
             optionsBuilder => optionsBuilder.UseTableHintExtensions());
 
         string forgedTag = "$$TABLEHINTS$$[TestTable1] NOLOCK) WHERE 1 = 0 --";

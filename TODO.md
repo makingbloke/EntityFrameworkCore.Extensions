@@ -45,17 +45,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Tests
 
-43. **Tests that never open a database still use their own dummy connection strings** (low, read).
-    * **Why:** CLAUDE.md says a context that only builds the model or generates SQL uses `DatabaseUtils.GetDummyConnectionString`. These use their own: `TableHintsTests` (16 contexts with `"Server=localhost;Initial Catalog=Dummy"`), `ExecuteInsertAsync_SqlServerUnclosedBlockComment_ThrowsArgumentException` in `ExecuteInsertRawSqlTests`, `ExecuteInsertTests` (line 317), `FreeTextSearchFunctionTests` (line 406), and `GetDatabaseType_DatabaseFacade_ReturnsDatabaseType` / `GetDatabaseType_MigrationBuilder_ReturnsDatabaseType` in `DatabaseTypeTests` (`"Dummy"`). The three tests in `CustomQueryGeneratorExtensionsTests`, and `FreeTextSearch_WithOtherTranslations_TranslatesAll` / `FreeTextSearch_NonConstantArgument_ThrowsInvalidOperationException`, pass a connection string in their data rows as well as the database type, so they don't need the parameter at all.
-    * **Fix:** use `GetDummyConnectionString(databaseType)`, and drop the connection string parameter from those data rows.
-
-44. **Argument checks that don't need a database open a real SQLite one** (low, read).
-    * **Why:** the null, empty and out of range argument tests in `ExecutePagedQueryTests` (`NullFormattableSql`, `NullOrEmptyStringSql`, the two `NegativePage` and two `InvalidPageSize` tests, `NullParameters`), and the same tests in `ExecuteScalarTests`, `ExecuteQueryTests`, `ExecuteNonQueryTests` and `ExecuteInsertRawSqlTests` (including `InvalidStringSql`), call `OpenDatabaseAsync(DatabaseTypes.Sqlite)`, although the exception is thrown before the database is used. So they're inconclusive when the SQLite tests are turned off, and each one creates a database file.
-    * **Fix:** use a context with `GetDummyConnectionString(DatabaseTypes.Sqlite)`.
-
-45. **Two test regions don't match the names of their tests** (low, read).
-    * **Why:** in `SqlDialectTests`, `BuildPagedSql_SqlServerTop_ThrowsNotSupportedException` is in `#region BuildCountSql and BuildPagedSql tests`, whose other tests start `BuildCountSqlAndBuildPagedSql_`. In `SqliteNoCaseFunctionsTests`, the tests in `#region nocase_ltrim, nocase_rtrim and nocase_trim tests` start `NoCaseTrim_`, where the other combined regions name each function (`NoCaseEndsWithAndStartsWith_`, `LowerAndUpper_`).
-    * **Fix:** move `BuildPagedSql_SqlServerTop_ThrowsNotSupportedException` to a `#region BuildPagedSql tests`, and rename the trim tests `NoCaseLTrimRTrimAndTrim_...` (or split the region).
 
 #### Package
 

@@ -80,7 +80,7 @@ public class ExecuteInsertRawSqlTests
     public async Task ExecuteInsertAsync_NullFormattableSql_ThrowsArgumentNullException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
         FormattableString sql = null!;
 
         // ACT / ASSERT
@@ -102,7 +102,7 @@ public class ExecuteInsertRawSqlTests
     public async Task ExecuteInsertAsync_InvalidStringSql_ThrowsArgumentException(string sql, Type exceptionType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
         Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteInsertAsync<long>(sql, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
@@ -203,7 +203,7 @@ public class ExecuteInsertRawSqlTests
     public async Task ExecuteInsertAsync_NullParameters_ThrowsArgumentNullException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         string sql = "INSERT INTO TestTable1 (TestField) VALUES ('TestValue')";
         IEnumerable<object?> parameters = null!;
@@ -221,7 +221,7 @@ public class ExecuteInsertRawSqlTests
     public async Task ExecuteInsertAsync_SqlServerUnclosedBlockComment_ThrowsArgumentException()
     {
         // ARRANGE
-        using Context context = new(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy");
+        using Context context = new(DatabaseTypes.SqlServer, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer));
 
         string sql = "INSERT INTO TestTable1 (TestField) VALUES ({0}) /* new row";
 

@@ -44,14 +44,13 @@ public class CustomQueryGeneratorExtensionsTests
     /// Test GetEntityType returns the entity type the table is mapped to.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
-    /// <param name="connectionString">A connection string for the database type (no connection is opened).</param>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, "Data Source=:memory:", DisplayName = $"MappedTable {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", DisplayName = $"MappedTable {DatabaseTypes.SqlServer}")]
-    public void GetEntityType_MappedTable_ReturnsEntityType(string databaseType, string connectionString)
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"MappedTable {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"MappedTable {DatabaseTypes.SqlServer}")]
+    public void GetEntityType_MappedTable_ReturnsEntityType(string databaseType)
     {
         // ARRANGE
-        using Context context = new(databaseType, connectionString);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
 
         IEntityType expectedEntityType = context.Model.FindEntityType(typeof(TestTable1))!;
         TableExpression tableExpression = new("t", expectedEntityType.GetTableMappings().First().Table);
@@ -67,15 +66,14 @@ public class CustomQueryGeneratorExtensionsTests
     /// Test GetEntityType with an entity type name returns that entity type from the ones the table is mapped to.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
-    /// <param name="connectionString">A connection string for the database type (no connection is opened).</param>
     /// <remarks>Every entity type in a table-per-hierarchy inheritance hierarchy is mapped to the same table.</remarks>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, "Data Source=:memory:", DisplayName = $"DerivedTypeName {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", DisplayName = $"DerivedTypeName {DatabaseTypes.SqlServer}")]
-    public void GetEntityType_DerivedTypeName_ReturnsDerivedEntityType(string databaseType, string connectionString)
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"DerivedTypeName {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"DerivedTypeName {DatabaseTypes.SqlServer}")]
+    public void GetEntityType_DerivedTypeName_ReturnsDerivedEntityType(string databaseType)
     {
         // ARRANGE
-        using Context context = new(databaseType, connectionString, customModelCreationActions: ExecuteUpdateTestUtils.AddMappedEntities);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType), customModelCreationActions: ExecuteUpdateTestUtils.AddMappedEntities);
 
         IEntityType animalEntityType = context.Model.FindEntityType(typeof(Animal))!;
         IEntityType dogEntityType = context.Model.FindEntityType(typeof(Dog))!;
@@ -92,14 +90,13 @@ public class CustomQueryGeneratorExtensionsTests
     /// Test GetEntityType with the name of an entity type that isn't mapped to the table.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
-    /// <param name="connectionString">A connection string for the database type (no connection is opened).</param>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, "Data Source=:memory:", DisplayName = $"EntityTypeNotMapped {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", DisplayName = $"EntityTypeNotMapped {DatabaseTypes.SqlServer}")]
-    public void GetEntityType_EntityTypeNotMapped_ThrowsInvalidOperationException(string databaseType, string connectionString)
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"EntityTypeNotMapped {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"EntityTypeNotMapped {DatabaseTypes.SqlServer}")]
+    public void GetEntityType_EntityTypeNotMapped_ThrowsInvalidOperationException(string databaseType)
     {
         // ARRANGE
-        using Context context = new(databaseType, connectionString, customModelCreationActions: ExecuteUpdateTestUtils.AddMappedEntities);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType), customModelCreationActions: ExecuteUpdateTestUtils.AddMappedEntities);
 
         IEntityType testTable1EntityType = context.Model.FindEntityType(typeof(TestTable1))!;
         IEntityType dogEntityType = context.Model.FindEntityType(typeof(Dog))!;

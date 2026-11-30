@@ -403,7 +403,7 @@ public class FreeTextSearchFunctionTests
     public void FreeTextSearch_SqlServerOverloads_UseContainsOrFreeText(string expectedFunction, bool? useStemming, int? languageTerm)
     {
         // ARRANGE
-        using Context context = new(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", useFreeTextSearch: true);
+        using Context context = new(DatabaseTypes.SqlServer, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer), useFreeTextSearch: true);
 
         string searchValue = "Apple";
 
@@ -469,7 +469,6 @@ public class FreeTextSearchFunctionTests
     /// Test FreeTextSearch and EF Core's own method translations work together.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
-    /// <param name="connectionString">A connection string for the database type (no connection is opened).</param>
     /// <param name="expectedContainsSql">The SQL EF Core generates for <see cref="string.Contains(string)"/> on the database type.</param>
     /// <remarks>
     /// The test <see cref="Context"/> calls <see cref="FreeTextSearchExtensions.UseFreeTextSearchExtensions"/>. Its translator must be added to
@@ -477,12 +476,12 @@ public class FreeTextSearchFunctionTests
     /// The SQL is generated without being run, so this test does not need a database.
     /// </remarks>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, "Data Source=:memory:", "INSTR(", DisplayName = $"WithOtherTranslations {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", "LIKE", DisplayName = $"WithOtherTranslations {DatabaseTypes.SqlServer}")]
-    public void FreeTextSearch_WithOtherTranslations_TranslatesAll(string databaseType, string connectionString, string expectedContainsSql)
+    [DataRow(DatabaseTypes.Sqlite, "INSTR(", DisplayName = $"WithOtherTranslations {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, "LIKE", DisplayName = $"WithOtherTranslations {DatabaseTypes.SqlServer}")]
+    public void FreeTextSearch_WithOtherTranslations_TranslatesAll(string databaseType, string expectedContainsSql)
     {
         // ARRANGE
-        using Context context = new(databaseType, connectionString, useFreeTextSearch: true);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType), useFreeTextSearch: true);
 
         // ACT
         string containsSql = context.TestTable1.Where(e => e.TestField.Contains("Test")).ToQueryString();
@@ -1060,21 +1059,20 @@ INSERT INTO {stemmingTableName} ({nameof(UnsharedFreeText.FreeTextField)}) VALUE
     /// Test FreeTextSearch with a useStemming or languageTerm argument that comes from the row rather than a constant or variable.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
-    /// <param name="connectionString">A connection string for the database type (no connection is opened).</param>
     /// <param name="argumentName">The name of the argument that isn't a constant.</param>
     /// <remarks>
     /// Both arguments change the shape of the SQL, so they can't come from the row. The SQL is generated without being run, so this test does not
     /// need a database.
     /// </remarks>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, "Data Source=:memory:", "useStemming", DisplayName = $"NonConstantArgument {DatabaseTypes.Sqlite} useStemming")]
-    [DataRow(DatabaseTypes.Sqlite, "Data Source=:memory:", "languageTerm", DisplayName = $"NonConstantArgument {DatabaseTypes.Sqlite} languageTerm")]
-    [DataRow(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", "useStemming", DisplayName = $"NonConstantArgument {DatabaseTypes.SqlServer} useStemming")]
-    [DataRow(DatabaseTypes.SqlServer, "Server=localhost;Initial Catalog=Dummy", "languageTerm", DisplayName = $"NonConstantArgument {DatabaseTypes.SqlServer} languageTerm")]
-    public void FreeTextSearch_NonConstantArgument_ThrowsInvalidOperationException(string databaseType, string connectionString, string argumentName)
+    [DataRow(DatabaseTypes.Sqlite, "useStemming", DisplayName = $"NonConstantArgument {DatabaseTypes.Sqlite} useStemming")]
+    [DataRow(DatabaseTypes.Sqlite, "languageTerm", DisplayName = $"NonConstantArgument {DatabaseTypes.Sqlite} languageTerm")]
+    [DataRow(DatabaseTypes.SqlServer, "useStemming", DisplayName = $"NonConstantArgument {DatabaseTypes.SqlServer} useStemming")]
+    [DataRow(DatabaseTypes.SqlServer, "languageTerm", DisplayName = $"NonConstantArgument {DatabaseTypes.SqlServer} languageTerm")]
+    public void FreeTextSearch_NonConstantArgument_ThrowsInvalidOperationException(string databaseType, string argumentName)
     {
         // ARRANGE
-        using Context context = new(databaseType, connectionString, useFreeTextSearch: true);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType), useFreeTextSearch: true);
 
         IQueryable<FreeText> query = argumentName == "useStemming"
             ? context.TestFreeText.Where(e => EF.Functions.FreeTextSearch(e.FreeTextField!, "Apple", e.Id > 1))

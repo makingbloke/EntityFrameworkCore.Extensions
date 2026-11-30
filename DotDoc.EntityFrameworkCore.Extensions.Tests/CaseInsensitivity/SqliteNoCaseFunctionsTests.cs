@@ -604,7 +604,7 @@ public class SqliteNoCaseFunctionsTests
     [DataRow(SqliteUnicodeFunctionNames.NoCaseTrimFunction, "I ❤️", "x", "I ❤️", DisplayName = "Characters nocase_trim leaves a variation selector that isn't in the set")]
     [DataRow(SqliteUnicodeFunctionNames.NoCaseTrimFunction, null, "a", null, DisplayName = "Characters nocase_trim NULL value")]
     [DataRow(SqliteUnicodeFunctionNames.NoCaseTrimFunction, "a", null, null, DisplayName = "Characters nocase_trim NULL characters")]
-    public async Task NoCaseTrim_Characters_TrimsIgnoringCase(string functionName, string? value, string? characters, string? expected)
+    public async Task NoCaseLTrimRTrimAndTrim_Characters_TrimsIgnoringCase(string functionName, string? value, string? characters, string? expected)
     {
         // ARRANGE
 
@@ -625,7 +625,7 @@ public class SqliteNoCaseFunctionsTests
     [DataRow(SqliteUnicodeFunctionNames.NoCaseLTrimFunction, DisplayName = "OneArgument nocase_ltrim")]
     [DataRow(SqliteUnicodeFunctionNames.NoCaseRTrimFunction, DisplayName = "OneArgument nocase_rtrim")]
     [DataRow(SqliteUnicodeFunctionNames.NoCaseTrimFunction, DisplayName = "OneArgument nocase_trim")]
-    public async Task NoCaseTrim_OneArgument_ThrowsSqliteException(string functionName)
+    public async Task NoCaseLTrimRTrimAndTrim_OneArgument_ThrowsSqliteException(string functionName)
     {
         // ARRANGE
         DatabaseUtils.AssertDatabaseEnabled(DatabaseTypes.Sqlite);

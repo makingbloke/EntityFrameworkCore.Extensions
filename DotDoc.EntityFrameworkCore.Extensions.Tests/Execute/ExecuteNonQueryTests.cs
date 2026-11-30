@@ -78,7 +78,7 @@ public class ExecuteNonQueryTests
     public async Task ExecuteNonQueryAsync_NullFormattableSql_ThrowsArgumentNullException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
         FormattableString sql = null!;
 
         // ACT / ASSERT
@@ -97,7 +97,7 @@ public class ExecuteNonQueryTests
     public async Task ExecuteNonQueryAsync_NullOrEmptyStringSql_ThrowsArgumentException(string sql, Type exceptionType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
         Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteNonQueryAsync(sql, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
@@ -196,7 +196,7 @@ public class ExecuteNonQueryTests
     public async Task ExecuteNonQueryAsync_NullParameters_ThrowsArgumentNullException()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         string sql = "DELETE FROM TestTable1";
         IEnumerable<object?> parameters = null!;
