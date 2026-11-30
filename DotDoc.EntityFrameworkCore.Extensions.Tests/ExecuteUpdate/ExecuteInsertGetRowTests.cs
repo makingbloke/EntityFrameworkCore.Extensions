@@ -699,5 +699,40 @@ public class ExecuteInsertGetRowTests
         Assert.AreEqual(0, rowCount, "Unexpected count");
     }
 
+    /// <summary>
+    /// Test ExecuteInsertGetRowAsync on an entity type with a navigation the model includes automatically (<c>AutoInclude</c>).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Including it would join the related rows to the inserted row, which EF Core can't do to a statement with RETURNING / OUTPUT, so it's left out.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertGetRowAsync_AutoIncludedNavigation_ReturnsInsertedRow(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddAutoIncludedNavigation)
+            .ConfigureAwait(false);
+
+        // ACT
+        NavigationParent row = await context.Set<NavigationParent>()
+            .ExecuteInsertGetRowAsync(builder => builder.SetProperty(e => e.Name, "Parent"), cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.AreEqual("Parent", row.Name, "Unexpected name");
+
+        NavigationParent stored = await context.Set<NavigationParent>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(row.Id, stored.Id, "The row returned isn't the row inserted");
+    }
+
     #endregion ExecuteInsertGetRowAsync tests
 }

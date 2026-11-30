@@ -94,6 +94,9 @@ public static partial class ExecuteUpdateExtensions
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
     /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, or the query uses an operator that can't be used in a delete.</exception>
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
+    /// <remarks>
+    /// The rows returned don't include related entities, even ones the model includes automatically (<c>AutoInclude</c>).
+    /// </remarks>
     public static async Task<IList<TSource>> ExecuteDeleteGetRowsAsync<TSource>(this IQueryable<TSource> source, CancellationToken cancellationToken = default)
         where TSource : class
     {
@@ -188,7 +191,8 @@ public static partial class ExecuteUpdateExtensions
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
     /// For an entity type in a table-per-hierarchy inheritance hierarchy, the discriminator is set to the entity type's value, as <c>SaveChanges</c> does,
-    /// unless <paramref name="setPropertyCalls"/> sets it.
+    /// unless <paramref name="setPropertyCalls"/> sets it. The row returned doesn't include related entities, even ones the model includes
+    /// automatically (<c>AutoInclude</c>).
     /// </remarks>
     public static async Task<TSource> ExecuteInsertGetRowAsync<TSource>(this IQueryable<TSource> source, Action<UpdateSettersBuilder<TSource>> setPropertyCalls, CancellationToken cancellationToken = default)
         where TSource : class
@@ -275,6 +279,9 @@ public static partial class ExecuteUpdateExtensions
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
     /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, or the query uses an operator that can't be used in an update.</exception>
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
+    /// <remarks>
+    /// The rows returned don't include related entities, even ones the model includes automatically (<c>AutoInclude</c>).
+    /// </remarks>
     public static async Task<IList<TSource>> ExecuteUpdateGetRowsAsync<TSource>(this IQueryable<TSource> source, Action<UpdateSettersBuilder<TSource>> setPropertyCalls, CancellationToken cancellationToken = default)
         where TSource : class
     {
@@ -413,7 +420,8 @@ public static partial class ExecuteUpdateExtensions
     /// On SQL Server the update uses table hints (HoldLock, UpdLock) to lock the rows matching the query's Where clause (including
     /// the range where a missing row would go) until the transaction ends, so a second upsert for the same row waits instead of also inserting. This means that
     /// table hints in the IQueryable are not supported for upsert on SQL Server, and the columns in the query's Where clause should be indexed, otherwise a larger
-    /// range (possibly the whole table) is locked for the duration of the transaction.
+    /// range (possibly the whole table) is locked for the duration of the transaction. The rows returned don't include related entities, even ones
+    /// the model includes automatically (<c>AutoInclude</c>).
     /// </remarks>
     public static async Task<IList<TSource>> ExecuteUpsertGetRowsAsync<TSource>(this IQueryable<TSource> source, Action<UpdateSettersBuilder<TSource>> updateSetPropertyCalls, Action<UpdateSettersBuilder<TSource>>? insertSetPropertyCalls = null, CancellationToken cancellationToken = default)
         where TSource : class
@@ -529,10 +537,12 @@ public static partial class ExecuteUpdateExtensions
         where TEntity : class
     {
         // The query filters were applied when the rows were chosen (they're in the captured SQL). Applying them again would test the changed
-        // rows, and wrap the SQL in a subquery, which a statement with RETURNING / OUTPUT can't be.
+        // rows, and wrap the SQL in a subquery, which a statement with RETURNING / OUTPUT can't be. Auto included navigations (AutoInclude)
+        // would also wrap it, to join the related rows, so they're left out too: RETURNING / OUTPUT only gives the table's own columns.
         return entitySet
             .FromSqlRaw(sql, parameters)
             .IgnoreQueryFilters()
+            .IgnoreAutoIncludes()
             .AsNoTracking()
             .ToListAsync(cancellationToken);
     }

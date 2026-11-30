@@ -19,6 +19,16 @@ internal static class ExecuteUpdateTestUtils
     #region internal methods
 
     /// <summary>
+    /// Add <see cref="NavigationParent"/> and <see cref="NavigationChild"/> to the model, with the parent's children included automatically (<c>AutoInclude</c>).
+    /// </summary>
+    /// <param name="modelBuilder">The model builder.</param>
+    internal static void AddAutoIncludedNavigation(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<NavigationParent>().Navigation(e => e.Children).AutoInclude();
+        modelBuilder.Entity<NavigationChild>();
+    }
+
+    /// <summary>
     /// Add <see cref="Customer"/> to the model, with its <see cref="Customer.Address"/> mapped as an owned type or a complex type.
     /// </summary>
     /// <param name="modelBuilder">The model builder.</param>

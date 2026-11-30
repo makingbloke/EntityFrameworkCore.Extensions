@@ -636,5 +636,52 @@ public class ExecuteUpdateGetRowsTests
         Assert.AreEqual("London", rows[0].Address.City, "Unexpected city");
     }
 
+    /// <summary>
+    /// Test ExecuteUpdateGetRowsAsync on an entity type with a navigation the model includes automatically (<c>AutoInclude</c>).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Including it would join the related rows to the updated rows, which EF Core can't do to a statement with RETURNING / OUTPUT, so it's
+    /// left out and the returned row's children aren't loaded.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteUpdateGetRowsAsync_AutoIncludedNavigation_ReturnsUpdatedRowsWithoutRelatedEntities(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddAutoIncludedNavigation)
+            .ConfigureAwait(false);
+
+        NavigationParent parent = new() { Name = "Parent" };
+        parent.Children.Add(new NavigationChild { Name = "Child" });
+        context.Add(parent);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        context.ChangeTracker.Clear();
+
+        // ACT
+        IList<NavigationParent> rows = await context.Set<NavigationParent>()
+            .ExecuteUpdateGetRowsAsync(builder => builder.SetProperty(e => e.Name, "Renamed"), cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.HasCount(1, rows, "Invalid count");
+        Assert.AreEqual("Renamed", rows[0].Name, "Unexpected name");
+        Assert.IsEmpty(rows[0].Children, "The related entities were loaded");
+
+        NavigationParent stored = await context.Set<NavigationParent>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual("Renamed", stored.Name, "The row wasn't updated");
+        Assert.HasCount(1, stored.Children, "The child wasn't kept");
+    }
+
     #endregion ExecuteUpdateGetRowsAsync tests
 }

@@ -686,5 +686,46 @@ public class ExecuteDeleteGetRowsTests
         Assert.AreEqual(0, rowCount, "Unexpected count");
     }
 
+    /// <summary>
+    /// Test ExecuteDeleteGetRowsAsync on an entity type with a navigation the model includes automatically (<c>AutoInclude</c>).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Including it would join the related rows to the deleted rows, which EF Core can't do to a statement with RETURNING / OUTPUT, so it's left out.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteDeleteGetRowsAsync_AutoIncludedNavigation_ReturnsDeletedRows(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddAutoIncludedNavigation)
+            .ConfigureAwait(false);
+
+        context.AddRange(new NavigationParent { Name = "Deleted" }, new NavigationParent { Name = "Kept" });
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        context.ChangeTracker.Clear();
+
+        // ACT
+        IList<NavigationParent> rows = await context.Set<NavigationParent>()
+            .Where(e => e.Name == "Deleted")
+            .ExecuteDeleteGetRowsAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.HasCount(1, rows, "Invalid count");
+        Assert.AreEqual("Deleted", rows[0].Name, "Unexpected name");
+
+        List<string> remaining = await context.Set<NavigationParent>().Select(e => e.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual("Kept", string.Join(",", remaining), "Unexpected rows left");
+    }
+
     #endregion ExecuteDeleteGetRowsAsync tests
 }

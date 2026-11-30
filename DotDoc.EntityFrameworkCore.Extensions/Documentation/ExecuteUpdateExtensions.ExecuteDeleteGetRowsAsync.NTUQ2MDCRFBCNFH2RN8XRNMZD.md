@@ -47,3 +47,6 @@ The database provider is not relational, [UseExecuteUpdateExtensions\(this DbCon
 
 [System\.NotSupportedException](https://learn.microsoft.com/en-us/dotnet/api/system.notsupportedexception 'System\.NotSupportedException')  
 The table is configured with `UseSqlOutputClause(false)` \(SQL Server\) / `UseSqlReturningClause(false)` \(SQLite\), the entity type \(or a type derived from it\) has an owned type \(`OwnsOne` / `OwnsMany`\), or the entity type is in an inheritance hierarchy mapped with TPT or TPC \(`UseTptMappingStrategy` / `UseTpcMappingStrategy`\)\.
+
+### Remarks
+The rows returned don't include related entities, even ones the model includes automatically \(`AutoInclude`\)\.

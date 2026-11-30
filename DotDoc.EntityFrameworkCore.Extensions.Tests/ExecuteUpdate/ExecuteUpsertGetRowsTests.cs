@@ -1364,5 +1364,51 @@ public class ExecuteUpsertGetRowsTests
         Assert.IsTrue(rows.All(r => r.Name == "Van"), "The row has been updated");
     }
 
+    /// <summary>
+    /// Test ExecuteUpsertGetRowsAsync on an entity type with a navigation the model includes automatically (<c>AutoInclude</c>).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="rowExists">If true the row exists so it is updated, else it is inserted.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Including it would join the related rows to the upserted row, which EF Core can't do to a statement with RETURNING / OUTPUT, so it's left out.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.Sqlite} Update")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.Sqlite} Insert")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.SqlServer} Update")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.SqlServer} Insert")]
+    public async Task ExecuteUpsertGetRowsAsync_AutoIncludedNavigation_UpsertsAndReturnsRow(string databaseType, bool rowExists)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddAutoIncludedNavigation)
+            .ConfigureAwait(false);
+
+        if (rowExists)
+        {
+            context.Add(new NavigationParent { Name = "Parent" });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        // ACT
+        IList<NavigationParent> rows = await context.Set<NavigationParent>()
+            .Where(e => e.Name == "Parent")
+            .ExecuteUpsertGetRowsAsync(updateSetPropertyCalls: builder => builder.SetProperty(e => e.Name, "Parent"), cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        Assert.HasCount(1, rows, "Invalid count");
+        Assert.AreEqual("Parent", rows[0].Name, "Unexpected name");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        int rowCount = await context.Set<NavigationParent>().CountAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(1, rowCount, "Unexpected count");
+    }
+
     #endregion ExecuteUpsertGetRowsAsync tests
 }

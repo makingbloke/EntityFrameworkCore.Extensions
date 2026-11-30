@@ -17,9 +17,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Bugs
 
-47. **The GetRows methods fail for an entity type with an `AutoInclude()` navigation** (medium, reproduced).
-    * **Why:** `ReadEntityRowsAsync` (`ExecuteUpdateExtensions.cs:528-538`) ignores query filters but not auto-includes, so EF Core joins the navigation onto the `FromSqlRaw` and refuses to compose over the non-composable statement. Nothing is changed, but the `InvalidOperationException` ("'FromSql' or 'SqlQuery' was called with non-composable SQL...") isn't documented.
-    * **Fix:** add `.IgnoreAutoIncludes()` beside `.IgnoreQueryFilters()` (checked: the row is returned and deleted), and add a test.
 48. **With `UseSqliteNoCaseReplacement`, a global query filter loses NOCASE for `??`, concatenations, conditionals and subquery values** (medium, reproduced).
     * **Why:** EF Core adds `HasQueryFilter` filters during navigation expansion, after `SqliteNoCaseQueryExpressionInterceptor.QueryCompilationStarting` has run, so they're never wrapped in `KeepCollation`. String methods in a filter are still translated.
     * **Example:** `HasQueryFilter(e => (e.Other ?? "x") == "ABC")` with `Other` NOCASE and holding `"abc"` gives `WHERE COALESCE("i"."Other", 'x') = 'ABC'` and a count of 0; the same `Where` gives 1, as does SQL Server.
@@ -49,8 +46,7 @@ Checked and found fine, so these don't need looking at again:
 
 #### Documentation
 
-56. **CLAUDE.md is out of date in four places** (medium, read).
-    * Line 51: the GetRows methods re-run the captured SQL with `FromSqlRaw` on the entity type's `DbSet` (the root type's for a derived type), not `SqlQueryRaw`.
+56. **CLAUDE.md is out of date in three places** (medium, read).
     * Line 42: "(interceptor, translator provider, query generator)" should say "translator plugin".
     * Line 90: `UseCaseInsensitiveCollation` now puts NOCASE on every property stored as text (string, char, or value-converted to string), including complex type properties but not JSON ones, that has no collation yet, not "every string property".
     * `NavigationParent` / `NavigationChild` are said to be added to the model only in the `SqliteNoCaseTranslatorTests` ones; `ExecuteDeleteGetRowsTests.cs:166` and `TableHintsTests.cs:736` add them too.
@@ -113,7 +109,7 @@ Checked and found fine, so these don't need looking at again:
 68. **Missing tests** (low, read).
     * NOCASE ignores trailing spaces (`'abc'` = `'ABC '`), which matters for unique indexes; add a row (e.g. to `UseSqliteNoCaseReplacement_UniqueIndex_RejectsExpandedDuplicate`, renamed).
     * `SqliteNoCaseFunctionsTests.ExecuteSqlAsync`'s `useNoCaseReplacement` parameter (line 703) is always `true`; remove it, or add the built-in case it was meant for.
-    * Tests for items 47 and 48.
+    * Tests for item 48.
 69. **DisplayNames that don't follow the convention** (low, read).
     * The `..._TptOrTpcInheritance_ThrowsNotSupportedException` rows (`ExecuteDeleteGetRowsTests.cs:618-621`, `ExecuteInsertGetRowTests.cs:509-512`, `ExecuteUpdateGetRowsTests.cs:568-571`, `ExecuteUpsertGetRowsTests.cs:812-815`) are `"TPT sqlite"` / `"TPC sqlite"`, not starting with the scenario: `$"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT"`.
 70. **Test comments out of date, and typos** (low, read).
