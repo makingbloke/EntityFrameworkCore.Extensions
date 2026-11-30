@@ -46,8 +46,9 @@ Comparing two columns with different collations (for example a property given it
 to the model after this is called) behaves differently on the two databases:
 - SQLite uses the collation of the left-hand column, and a column without a collation is BINARY. So when only one column is NOCASE,
   `a.Name == b.Code` and `b.Code == a.Name` can give different results, and a join's results depend on which side each key is on.
-  With UseSqliteNoCaseReplacement, string methods follow the collation of the column they're called on, so `a.Name.Contains(b.Code)`
-  ignores case when a.Name is NOCASE, whatever the collation of b.Code.
+  With UseSqliteNoCaseReplacement, string methods follow the same rule, with the column they're called on as the left-hand column, so
+  `a.Name.Contains(b.Code)` ignores case when a.Name is NOCASE, whatever the collation of b.Code, and `b.Code.Contains(a.Name)`
+  doesn't when b.Code has no collation.
 - SQL Server throws an exception ("Cannot resolve the collation conflict"), for the comparison and for the string methods.
 
 To get the same result on both, give one side an explicit collation with `EF.Functions.Collate` (NOCASE on SQLite,

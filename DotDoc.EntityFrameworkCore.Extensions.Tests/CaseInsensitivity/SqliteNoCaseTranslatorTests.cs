@@ -456,6 +456,75 @@ public class SqliteNoCaseTranslatorTests
     }
 
     /// <summary>
+    /// Test a string method between two table columns follows SQLite's rules for the collation of a comparison: an explicit collation first,
+    /// then the collation of the column being searched (the left-hand operand), where a column without a collation is BINARY.
+    /// </summary>
+    /// <param name="searched">The column searched: NoCaseColumn (TestTable1.TestField, NOCASE) or ColumnWithoutCollation (NavigationParent.Name).</param>
+    /// <param name="explicitBinary">Whether the column searched for has an explicit COLLATE BINARY.</param>
+    /// <param name="expectNoCase">Whether the nocase_* function is expected, so the search ignores case.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// NavigationParent is added to the model after UseCaseInsensitiveCollation, so its Name has no collation. TestField is "Parent école" and
+    /// Name is "PARENT ÉCOLE", so each one only contains the other when case is ignored.
+    /// </remarks>
+    [TestMethod]
+    [DataRow("NoCaseColumn", false, true, DisplayName = "TwoColumns NOCASE column searched")]
+    [DataRow("ColumnWithoutCollation", false, false, DisplayName = "TwoColumns Column without a collation searched")]
+    [DataRow("NoCaseColumn", true, false, DisplayName = "TwoColumns NOCASE column searched for a column with COLLATE BINARY")]
+    public async Task Translate_TwoColumns_FollowsSqliteCollationRules(string searched, bool explicitBinary, bool expectNoCase)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            DatabaseTypes.Sqlite,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement(),
+            customModelCreationActions: modelBuilder =>
+            {
+                modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.Sqlite);
+
+                // After UseCaseInsensitiveCollation, so NavigationParent.Name has no collation.
+                modelBuilder.Entity<NavigationParent>();
+                modelBuilder.Entity<NavigationChild>();
+            })
+            .ConfigureAwait(false);
+
+        context.Add(new TestTable1 { TestField = "Parent école" });
+        context.Add(new NavigationParent { Name = "PARENT ÉCOLE" });
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        IQueryable<TestTable1> table = context.TestTable1;
+        IQueryable<NavigationParent> parents = context.Set<NavigationParent>();
+
+        // A cross join (the second from doesn't use the first), so both columns are table columns in the same SELECT.
+        IQueryable<long> query = (searched, explicitBinary) switch
+        {
+            ("NoCaseColumn", false) => from t in table from p in parents where t.TestField.Contains(p.Name) select t.Id,
+            ("NoCaseColumn", true) => from t in table from p in parents where t.TestField.Contains(EF.Functions.Collate(p.Name, "BINARY")) select t.Id,
+            ("ColumnWithoutCollation", false) => from t in table from p in parents where p.Name.Contains(t.TestField) select p.Id,
+            _ => throw new ArgumentOutOfRangeException(nameof(searched), searched, "Unknown column"),
+        };
+
+        // ACT
+        string sql = query.ToQueryString();
+        int count = await query.CountAsync(cancellationToken).ConfigureAwait(false);
+
+        // ASSERT
+        if (expectNoCase)
+        {
+            Assert.Contains($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr not used");
+            Assert.AreEqual(1, count, "Invalid count");
+        }
+        else
+        {
+            Assert.DoesNotContain(SqliteUnicodeFunctionNames.NoCasePrefix, sql, "nocase_* function used");
+            Assert.Contains("instr(", sql, "EF Core's translation not used");
+            Assert.AreEqual(0, count, "Invalid count");
+        }
+    }
+
+    /// <summary>
     /// Test a NOCASE column reached through a reference navigation (a join) uses the nocase_* functions.
     /// </summary>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>

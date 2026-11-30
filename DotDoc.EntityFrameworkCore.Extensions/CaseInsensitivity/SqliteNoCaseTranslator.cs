@@ -19,8 +19,9 @@ namespace DotDoc.EntityFrameworkCore.Extensions.CaseInsensitivity;
 /// </summary>
 /// <remarks>
 /// Translates string methods on a SQLite column with the NOCASE collation, or on <c>EF.Functions.Collate(..., "NOCASE")</c>, to the nocase_*
-/// functions registered by <see cref="SqliteNoCaseReplacementInterceptor"/>, so they ignore case as the collation does. So are the methods
-/// that search a constant or parameter for a NOCASE column (e.g. <c>"abc".Contains(e.Name)</c>), as on SQL Server.
+/// functions registered by <see cref="SqliteNoCaseReplacementInterceptor"/>, so they ignore case as the collation does. Which collation
+/// applies follows SQLite's rules for a comparison, with the string being searched as the left-hand operand, so the methods that search a
+/// constant or parameter for a NOCASE column (e.g. <c>"abc".Contains(e.Name)</c>) are translated too.
 /// The methods that return a string (Replace, Substring, ToLower, ToUpper and the Trim methods) give their result the NOCASE collation,
 /// as SQL Server gives a function's result its argument's collation.
 /// </remarks>
@@ -119,16 +120,10 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
 
             if (column is not null)
             {
-                // The collation of the string being searched decides the translation. If it has none (a constant, a parameter or an expression
-                // without a collation), the collation of the string being searched for decides it instead, as SQL Server gives a column's
-                // collation priority over a constant's or a parameter's, e.g. "abc".Contains(e.Name) ignores case if Name is NOCASE.
-                // A string being searched with a different collation keeps EF Core's translation (SQL Server raises a collation conflict error).
-                string? collation = this.GetCollation(column);
-
-                if (collation is null && entry.ArgumentIndex.HasValue)
-                {
-                    collation = this.GetCollation(arguments[entry.ArgumentIndex.Value]);
-                }
+                // The collation follows SQLite's rules for a comparison, with the string being searched as the left-hand operand and the string
+                // being searched for as the right-hand one (see GetMethodCollation). So "abc".Contains(e.Name) ignores case if Name is NOCASE,
+                // but e.Code.Contains(e.Name) doesn't if Code has no collation, as e.Code == e.Name doesn't.
+                string? collation = this.GetMethodCollation(column, entry.ArgumentIndex.HasValue ? arguments[entry.ArgumentIndex.Value] : null);
 
                 if (IsNoCaseCollation(collation))
                 {
@@ -562,6 +557,43 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     }
 
     /// <summary>
+    /// Gets the collation a string method uses, following SQLite's rules for a comparison, with the string being searched as the left-hand
+    /// operand and the string being searched for as the right-hand one.
+    /// </summary>
+    /// <param name="searched">The string being searched (the instance, or the match expression for <c>EF.Functions.Like</c>).</param>
+    /// <param name="searchedFor">The string being searched for, or <see langword="null"/> if the method has none.</param>
+    /// <returns>The collation, or <see langword="null"/> if it's BINARY or isn't known.</returns>
+    private string? GetMethodCollation(SqlExpression searched, SqlExpression? searchedFor)
+    {
+        // An explicit collation (COLLATE, which the translator also gives to the results it marks NOCASE) comes first, the left-hand one before
+        // the right-hand one (https://sqlite.org/datatype3.html#collation).
+        if (searched is CollateExpression searchedCollate)
+        {
+            return searchedCollate.Collation;
+        }
+
+        if (searchedFor is CollateExpression searchedForCollate)
+        {
+            return searchedForCollate.Collation;
+        }
+
+        // Then the collation of a column, the left-hand one before the right-hand one. A column without a collation is BINARY, so it still
+        // decides. So does a column whose collation can't be found (one EF Core reads from a subquery, or from raw SQL), which leaves
+        // EF Core's own translation. Anything else (a constant, a parameter or a function) has no collation.
+        if (searched is ColumnExpression searchedColumn)
+        {
+            return searchedColumn.Column is null ? null : this.GetCollation(searchedColumn.Column);
+        }
+
+        if (searchedFor is ColumnExpression searchedForColumn)
+        {
+            return searchedForColumn.Column is null ? null : this.GetCollation(searchedForColumn.Column);
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Gets the collation of a concatenation, <c>??</c> or conditional expression from its operands.
     /// </summary>
     /// <param name="operands">The operands.</param>
@@ -607,7 +639,7 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// </param>
     /// <param name="ArgumentIndex">
     /// The index of the argument that holds the string being searched for (the search string, the old value for <c>Replace</c>, the pattern for
-    /// <c>EF.Functions.Like</c>), whose collation decides the translation when the string being searched has no known collation, or
+    /// <c>EF.Functions.Like</c>), the right-hand operand when SQLite's rules decide the collation (see <see cref="GetMethodCollation"/>), or
     /// <see langword="null"/> if the method has none.
     /// </param>
     /// <param name="Translate">

@@ -77,7 +77,7 @@ internal sealed class SqliteCustomQueryGenerator : SqliteQuerySqlGenerator
     #region protected methods
 
     /// <inheritdoc/>
-    /// <exception cref="InvalidOperationException">The query has more than one execute update tag, or more than one table hints tag.</exception>
+    /// <exception cref="InvalidOperationException">The query has more than one execute update tag.</exception>
     /// <remarks>
     /// The base class calls this before <see cref="VisitDelete(DeleteExpression)"/> / <see cref="VisitUpdate(UpdateExpression)"/>,
     /// so the query type is known by the time they run.

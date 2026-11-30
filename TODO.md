@@ -42,21 +42,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Documentation
 
-39. **The UseSqliteNoCaseReplacement and UseCaseInsensitiveCollation remarks describe the old translator rule** (low, read).
-    * **Why:** since TODO 20, `SqliteNoCaseTranslator` uses the `nocase_*` functions when the string being searched has no known collation and the string searched for is NOCASE (e.g. `"abc".Contains(e.Name)`). Two public doc comments, which are also in the generated documentation and the wiki, weren't updated. `UseSqliteNoCaseReplacement`'s remarks say the methods on "an expression with no known collation (such as a constant ...)" use EF Core's own translation, and its list of what it does only mentions a NOCASE column or `Collate`. `UseCaseInsensitiveCollation`'s remarks say string methods "follow the collation of the column they're called on". The translator also counts a column without a collation (BINARY on SQLite, e.g. one added after `UseCaseInsensitiveCollation` is called) as having no known collation, so `b.Code.Contains(a.Name)` ignores case when `a.Name` is NOCASE and `b.Code` has no collation. Neither doc comment describes that, and CLAUDE.md says "a constant or parameter". No test covers a column without a collation searched for a NOCASE column.
-    * **Fix:** decide whether a column without a collation should count as having no known collation (it matches SQL Server, where that column would have the database collation, but not SQLite's own rule for comparisons), update both remarks and the CLAUDE.md paragraph to match, and add a test for it.
-
-40. **SqliteCustomQueryGenerator.GenerateTagsHeaderComment's doc comment gives the wrong exception** (low, read).
-    * **Why:** it says it throws for "more than one table hints tag". `GetCustomTags` throws for different hints for the same table (the SQL Server generator's comment says so), and a SQLite query never has a table hints tag, as `WithTableHints` leaves the query unchanged on SQLite.
-    * **Fix:** say it throws only for more than one execute update tag.
-
-41. **CLAUDE.md doesn't mention SQLITE_CONSTRAINT_ROWID** (low, read).
-    * **Why:** `IsUniqueConstraintException` also returns `true` for `SQLITE_CONSTRAINT_ROWID` (a duplicate rowid, added in 7.0.0.0, in the ChangeLog and tested by `IsUniqueConstraintException_SqliteDuplicateRowid_ReturnsTrue`), but the CLAUDE.md paragraph on `UniqueConstraintExtensions` only lists `SQLITE_CONSTRAINT_UNIQUE` / `SQLITE_CONSTRAINT_PRIMARYKEY`.
-    * **Fix:** add it.
-
-42. **The 7.0.0.0 ChangeLog is missing the latest changes** (low, read).
-    * **Why:** it has no entry for the package now embedding its PDB with SourceLink, with the repository URL and release notes (e8b466a), the ReadMe's link to the wiki, or the clearer `FreeTextSearch` / `Match` message for a property argument that isn't a column (ad5416f).
-    * **Fix:** add them.
 
 #### Tests
 

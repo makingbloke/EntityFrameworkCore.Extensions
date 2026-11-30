@@ -56,7 +56,11 @@ public static class SqliteNoCaseReplacementExtensions
     /// <item><description>
     /// Makes Contains, IndexOf, StartsWith, EndsWith, Replace, Trim / TrimStart / TrimEnd (with constant characters or a char variable) and
     /// EF.Functions.Like ignore case in the same way, on a NOCASE column or EF.Functions.Collate(..., "NOCASE"), by translating
-    /// them to nocase_* functions it registers alongside SQLite's built-in ones;
+    /// them to nocase_* functions it registers alongside SQLite's built-in ones. Which collation applies follows SQLite's rules for
+    /// a comparison, with the string being searched as the left-hand operand: an explicit collation (Collate) first, then the
+    /// collation of a column, the string being searched before the string searched for, with a column without a collation as
+    /// BINARY. So "abc".Contains(e.Name) ignores case when Name is NOCASE, but e.Code.Contains(e.Name) doesn't when Code has no
+    /// collation, as e.Code == e.Name doesn't;
     /// </description></item>
     /// <item><description>
     /// Gives the result of Replace, Substring, ToLower, ToUpper and Trim / TrimStart / TrimEnd on a NOCASE column, and of a concatenation,
@@ -65,8 +69,9 @@ public static class SqliteNoCaseReplacementExtensions
     /// </description></item>
     /// </list>
     /// <para>
-    /// Everything else is unchanged: on a column that isn't NOCASE, or an expression with no known collation (such as a constant, a number
-    /// converted to a string, or a column from raw SQL), those methods use EF Core's own translation and SQLite's built-in functions.
+    /// Everything else is unchanged: when those rules give another collation, or none (such as a column that isn't NOCASE or has no
+    /// collation, a constant searched for another constant, a number converted to a string, or a column from raw SQL), those methods use
+    /// EF Core's own translation and SQLite's built-in functions.
     /// </para>
     /// <para>
     /// Computed values read from a subquery: a concatenation, ?? or conditional expression, or the result of Replace, Trim, ToLower and so on,

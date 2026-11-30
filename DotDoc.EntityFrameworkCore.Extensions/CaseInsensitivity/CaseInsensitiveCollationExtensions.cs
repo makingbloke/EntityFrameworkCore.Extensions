@@ -49,8 +49,9 @@ public static class CaseInsensitiveCollationExtensions
     /// <item><description>
     /// SQLite uses the collation of the left-hand column, and a column without a collation is BINARY. So when only one column is NOCASE,
     /// <c>a.Name == b.Code</c> and <c>b.Code == a.Name</c> can give different results, and a join's results depend on which side each key is on.
-    /// With UseSqliteNoCaseReplacement, string methods follow the collation of the column they're called on, so <c>a.Name.Contains(b.Code)</c>
-    /// ignores case when a.Name is NOCASE, whatever the collation of b.Code.
+    /// With UseSqliteNoCaseReplacement, string methods follow the same rule, with the column they're called on as the left-hand column, so
+    /// <c>a.Name.Contains(b.Code)</c> ignores case when a.Name is NOCASE, whatever the collation of b.Code, and <c>b.Code.Contains(a.Name)</c>
+    /// doesn't when b.Code has no collation.
     /// </description></item>
     /// <item><description>
     /// SQL Server throws an exception ("Cannot resolve the collation conflict"), for the comparison and for the string methods.
