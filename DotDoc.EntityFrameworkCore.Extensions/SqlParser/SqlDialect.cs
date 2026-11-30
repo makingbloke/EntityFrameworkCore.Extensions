@@ -230,7 +230,9 @@ internal abstract class SqlDialect
             orderByStart: orderByIndex >= 0 ? tokens[orderByIndex].Start : null,
             orderByEnd: orderByIndex >= 0 ? tokens[afterOrderByIndex - 1].End : null,
             tailStart: tailIndex >= 0 ? tokens[tailIndex].Start : null,
-            contentEnd: tokens[last].End);
+            contentEnd: tokens[last].End,
+            isDistinctOrSetOperation: IsDistinctOrSetOperation(tokens, queryIndex, afterQueryIndex),
+            columnCount: CountColumns(tokens, queryIndex, afterQueryIndex));
     }
 
     /// <summary>
@@ -446,6 +448,118 @@ internal abstract class SqlDialect
     {
         int end = sql.IndexOf('\n', start);
         return end < 0 ? sql.Length : end + 1;
+    }
+
+    /// <summary>
+    /// Check if the main query is a SELECT DISTINCT, or a set operation (a top level UNION, INTERSECT or EXCEPT, or a query that starts with a bracket).
+    /// </summary>
+    /// <param name="tokens">The tokens.</param>
+    /// <param name="queryIndex">The index of the first token of the main query.</param>
+    /// <param name="queryEndIndex">The index of the first token after the main query (its ORDER BY or trailing clause, or past the last token).</param>
+    /// <returns><see langword="true"/> if it is, otherwise <see langword="false"/>.</returns>
+    private static bool IsDistinctOrSetOperation(IReadOnlyList<SqlToken> tokens, int queryIndex, int queryEndIndex)
+    {
+        // A query that starts with a bracket is part of a set operation, e.g. (SELECT ...) UNION (SELECT ...), or a set operation on its own.
+        if (tokens[queryIndex].Type == SqlTokenType.OpenBracket
+            || (queryIndex + 1 < queryEndIndex && tokens[queryIndex + 1].IsWord("DISTINCT")))
+        {
+            return true;
+        }
+
+        for (int i = queryIndex + 1; i < queryEndIndex; i++)
+        {
+            if (tokens[i].Depth == 0 && (tokens[i].IsWord("UNION") || tokens[i].IsWord("INTERSECT") || tokens[i].IsWord("EXCEPT")))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Count the columns in the main query's select list (the first one, for a set operation).
+    /// </summary>
+    /// <param name="tokens">The tokens.</param>
+    /// <param name="queryIndex">The index of the first token of the main query.</param>
+    /// <param name="queryEndIndex">The index of the first token after the main query (its ORDER BY or trailing clause, or past the last token).</param>
+    /// <returns>
+    /// The number of columns, or <see langword="null"/> if they can't be counted: a column is <c>*</c> or <c>table.*</c> (as many columns
+    /// as the table has), the query uses TOP (whose value would be read as a column), or it starts with a bracket.
+    /// </returns>
+    private static int? CountColumns(IReadOnlyList<SqlToken> tokens, int queryIndex, int queryEndIndex)
+    {
+        if (!tokens[queryIndex].IsWord("SELECT"))
+        {
+            return null;
+        }
+
+        int i = queryIndex + 1;
+
+        if (i < queryEndIndex && (tokens[i].IsWord("ALL") || tokens[i].IsWord("DISTINCT")))
+        {
+            i++;
+        }
+
+        if (i >= queryEndIndex || tokens[i].IsWord("TOP"))
+        {
+            return null;
+        }
+
+        // The select list ends at the first top level keyword that can follow it (or the end of the query, e.g. SELECT 1, 2), and each
+        // top level comma starts another column. Commas in brackets (function arguments, subqueries) are inside a column.
+        int count = 0;
+        int columnStart = i;
+
+        while (true)
+        {
+            bool atEnd = i == queryEndIndex || (tokens[i].Depth == 0 && IsSelectListEnd(tokens[i]));
+
+            if (atEnd || (tokens[i].Depth == 0 && tokens[i].Type == SqlTokenType.Symbol && tokens[i].Text == ","))
+            {
+                if (i == columnStart || IsAllColumns(tokens, columnStart, i - 1))
+                {
+                    return null;
+                }
+
+                count++;
+
+                if (atEnd)
+                {
+                    return count;
+                }
+
+                columnStart = i + 1;
+            }
+
+            i++;
+        }
+    }
+
+    /// <summary>
+    /// Check if a token is a keyword that ends a select list.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns><see langword="true"/> if it is, otherwise <see langword="false"/>.</returns>
+    private static bool IsSelectListEnd(SqlToken token)
+    {
+        return token.IsWord("FROM") || token.IsWord("INTO") || token.IsWord("WHERE") || token.IsWord("GROUP") || token.IsWord("HAVING")
+            || token.IsWord("WINDOW") || token.IsWord("UNION") || token.IsWord("INTERSECT") || token.IsWord("EXCEPT");
+    }
+
+    /// <summary>
+    /// Check if a column in a select list is <c>*</c> or <c>table.*</c>.
+    /// </summary>
+    /// <param name="tokens">The tokens.</param>
+    /// <param name="first">The index of the column's first token.</param>
+    /// <param name="last">The index of the column's last token.</param>
+    /// <returns><see langword="true"/> if it is, otherwise <see langword="false"/>.</returns>
+    private static bool IsAllColumns(IReadOnlyList<SqlToken> tokens, int first, int last)
+    {
+        // A * that ends a column after anything but a dot is a multiplication's operand (a * b ends with b, so it can't end with *).
+        return tokens[last].Type == SqlTokenType.Symbol
+            && tokens[last].Text == "*"
+            && (first == last || (tokens[last - 1].Type == SqlTokenType.Symbol && tokens[last - 1].Text == "."));
     }
 
     /// <summary>

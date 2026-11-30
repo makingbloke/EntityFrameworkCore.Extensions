@@ -614,6 +614,54 @@ public class ExecutePagedQueryTests
     }
 
     /// <summary>
+    /// Test ExecutePagedQueryAsync with a column that has no name, with and without an ORDER BY. SQL Server needs every column of a derived
+    /// table to have a name, so the count query names them, and the page query isn't wrapped.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="sql">The SQL query.</param>
+    /// <param name="expectedRecordCount">The expected record count.</param>
+    /// <param name="expectedValues">The expected TestField values on page 0 (with a page size of 2), or <see langword="null"/> if the order isn't defined.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The test data is 5 x 'A' (Ids 1-5), 3 x 'B' (Ids 6-8) and 2 x 'C' (Ids 9-10). Two columns with the same name aren't tested: EF Core
+    /// can't read a result with them (an ArgumentException), on either database, so the query can't be paged whatever the SQL.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} GROUP BY with COUNT(*)")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} GROUP BY with COUNT(*)")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} GROUP BY with COUNT(*) and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} GROUP BY with COUNT(*) and ORDER BY")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1", 3L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} DISTINCT")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1", 3L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} DISTINCT")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1 ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} DISTINCT and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1 ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} DISTINCT and ORDER BY")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B'", 2L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} UNION")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B'", 2L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} UNION")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} UNION and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} UNION and ORDER BY")]
+    public async Task ExecutePagedQueryAsync_UnnamedColumn_ReturnsPage(string databaseType, string sql, long expectedRecordCount, string? expectedValues)
+    {
+        // ARRANGE
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        await this.CreateTestDataAsync(context).ConfigureAwait(false);
+
+        long page = 0;
+        long pageSize = 2;
+
+        // ACT
+        PagedQueryResult<TestFieldValue> result = await context.Database.ExecutePagedQueryAsync<TestFieldValue>(sql, page, pageSize, this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ASSERT
+        Assert.AreEqual(expectedRecordCount, result.RecordCount, "Invalid record count");
+        Assert.HasCount((int)pageSize, result.Result, "Invalid list row count");
+
+        if (expectedValues is not null)
+        {
+            Assert.AreEqual(expectedValues, string.Join(",", result.Result.Select(r => r.TestField)), "Invalid values");
+        }
+    }
+
+    /// <summary>
     /// Test ExecutePagedQueryAsync with a page size of <see cref="long.MaxValue"/> (everything on one page) returns all the rows on page 0, with a
     /// page count of 1. Rounding the page count up by adding the page size to the record count overflowed, giving a page count of 0 or -1.
     /// </summary>

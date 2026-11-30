@@ -60,11 +60,25 @@ internal sealed class SqlServerDialect : SqlDialect
     {
         ArgumentNullException.ThrowIfNull(shape);
 
-        string countSql = base.BuildCountSql(shape);
+        // SQL Server needs every column of a derived table to have a name, and the names to be different (Msg 8155 / 8156), so when the
+        // columns can be counted they're named in a column list after the alias (c1, c2, ...), which replaces whatever the query called them.
+        // The query itself isn't changed. A select list with * or table.* can't be counted, so its columns keep their own names.
+        StringBuilder sql = new(base.BuildCountSql(shape));
 
-        return shape.Tail is null
-            ? countSql
-            : $"{countSql}{Environment.NewLine}{shape.Tail}";
+        if (shape.ColumnCount is int columnCount)
+        {
+            sql.Append(" (")
+                .AppendJoin(", ", Enumerable.Range(1, columnCount).Select(column => "c" + column.ToString(CultureInfo.InvariantCulture)))
+                .Append(')');
+        }
+
+        if (shape.Tail is not null)
+        {
+            sql.AppendLine()
+                .Append(shape.Tail);
+        }
+
+        return sql.ToString();
     }
 
     /// <inheritdoc/>
@@ -78,30 +92,27 @@ internal sealed class SqlServerDialect : SqlDialect
             throw new NotSupportedException("A query using TOP can't be paged, because SQL Server doesn't allow TOP and OFFSET / FETCH in the same query.");
         }
 
-        // SQL Server must have "OFFSET x ROWS FETCH NEXT y ROWS ONLY" straight after the outer ORDER BY (before any OPTION clause).
-        // If there is no ORDER BY then wrap the query, as the count query does, and add a dummy one to the wrapper, as SQL Server
-        // rejects ORDER BY (SELECT NULL) after a UNION, INTERSECT or EXCEPT, or on a SELECT DISTINCT. Each part goes on a new line
-        // so a -- comment can't hide it.
-        StringBuilder sql = new();
+        // SQL Server must have "OFFSET x ROWS FETCH NEXT y ROWS ONLY" straight after the outer ORDER BY (before any OPTION clause), so a query
+        // without one is given one after it. The query isn't wrapped, as a derived table would need every column to have a different name.
+        // ORDER BY (SELECT NULL) doesn't sort, but SQL Server rejects it after a UNION, INTERSECT or EXCEPT, or on a SELECT DISTINCT (Msg 145),
+        // so those are ordered by their first column, which they allow. Each part goes on a new line so a -- comment can't hide it.
+        StringBuilder sql = new(shape.Ordered);
 
         if (shape.OrderByStart is null)
         {
-            sql.Append(shape.Prefix)
-                .AppendLine("SELECT * FROM (")
-                .AppendLine(shape.Query)
-                .AppendLine(CultureInfo.InvariantCulture, $") AS {this.CountAlias}")
-                .Append("ORDER BY (SELECT NULL)");
-        }
-        else
-        {
-            sql.Append(shape.Ordered);
+            sql.AppendLine()
+                .Append(shape.IsDistinctOrSetOperation
+                    ? "ORDER BY 1"
+                    : "ORDER BY (SELECT NULL)");
         }
 
-        sql.AppendLine().Append(CultureInfo.InvariantCulture, $"OFFSET {{{offsetParamPos}}} ROWS FETCH NEXT {{{limitParamPos}}} ROWS ONLY");
+        sql.AppendLine()
+            .Append(CultureInfo.InvariantCulture, $"OFFSET {{{offsetParamPos}}} ROWS FETCH NEXT {{{limitParamPos}}} ROWS ONLY");
 
         if (shape.Tail is not null)
         {
-            sql.AppendLine().Append(shape.Tail);
+            sql.AppendLine()
+                .Append(shape.Tail);
         }
 
         return sql.ToString();

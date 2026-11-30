@@ -29,7 +29,9 @@ internal sealed class SqlQueryShape
     /// <param name="orderByEnd">The position immediately after the outer ORDER BY clause, or <see langword="null"/> if there isn't one.</param>
     /// <param name="tailStart">The position of the trailing clause (e.g. OPTION), or <see langword="null"/> if there isn't one.</param>
     /// <param name="contentEnd">The position immediately after the last token, ignoring trailing semicolons and comments.</param>
-    public SqlQueryShape(string sql, IReadOnlyList<SqlToken> tokens, int queryTokenIndex, int queryEnd, int? orderByStart, int? orderByEnd, int? tailStart, int contentEnd)
+    /// <param name="isDistinctOrSetOperation">A value indicating whether the main query is a SELECT DISTINCT or a set operation.</param>
+    /// <param name="columnCount">The number of columns in the main query's select list, or <see langword="null"/> if they can't be counted.</param>
+    public SqlQueryShape(string sql, IReadOnlyList<SqlToken> tokens, int queryTokenIndex, int queryEnd, int? orderByStart, int? orderByEnd, int? tailStart, int contentEnd, bool isDistinctOrSetOperation, int? columnCount)
     {
         this.Sql = sql;
         this.Tokens = tokens;
@@ -39,6 +41,8 @@ internal sealed class SqlQueryShape
         this.OrderByEnd = orderByEnd;
         this.TailStart = tailStart;
         this.ContentEnd = contentEnd;
+        this.IsDistinctOrSetOperation = isDistinctOrSetOperation;
+        this.ColumnCount = columnCount;
     }
 
     #endregion public constructors
@@ -89,6 +93,18 @@ internal sealed class SqlQueryShape
     /// Gets the position immediately after the last token, ignoring trailing semicolons and comments.
     /// </summary>
     public int ContentEnd { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the main query is a SELECT DISTINCT, or a set operation (a top level UNION, INTERSECT or EXCEPT,
+    /// or a query that starts with a bracket).
+    /// </summary>
+    public bool IsDistinctOrSetOperation { get; }
+
+    /// <summary>
+    /// Gets the number of columns in the main query's select list (the first one, for a set operation), or <see langword="null"/> if they
+    /// can't be counted: a column is <c>*</c> or <c>table.*</c>, the query uses TOP, or it starts with a bracket.
+    /// </summary>
+    public int? ColumnCount { get; }
 
     /// <summary>
     /// Gets everything before the main query (e.g. a WITH clause), or an empty string.

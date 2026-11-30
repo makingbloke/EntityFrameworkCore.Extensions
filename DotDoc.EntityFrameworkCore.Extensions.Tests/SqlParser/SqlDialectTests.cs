@@ -321,6 +321,52 @@ public class SqlDialectTests
         Assert.AreEqual(expectedTail, shape.Tail, "Invalid trailing clause");
     }
 
+    /// <summary>
+    /// Test SqlDialect.Analyse counts the columns in the main query's select list, and finds whether it's a SELECT DISTINCT or a set operation.
+    /// </summary>
+    /// <param name="databaseType">The database type.</param>
+    /// <param name="sql">The SQL.</param>
+    /// <param name="expectedColumnCount">The expected number of columns, or <see langword="null"/> if they can't be counted.</param>
+    /// <param name="expectedDistinctOrSetOperation">Whether the query is expected to be a SELECT DISTINCT or a set operation.</param>
+    [TestMethod]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a FROM T", 1, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} One column")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a, b AS x, [c], d = 1 FROM T", 4, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} Several columns")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT f(a, b), CASE WHEN a = 1 THEN 2 ELSE 3 END, (SELECT MAX(x), 1 FROM U) FROM T", 3, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} Commas in brackets")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT Name, COUNT(*) FROM T GROUP BY Name", 2, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} COUNT(*)")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a * b, a*b FROM T", 2, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} Multiplication")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a AS [FROM], b FROM T", 2, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} Quoted keyword as an alias")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT 1, 2", 2, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} No FROM")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a FROM T WHERE EXISTS (SELECT 1, 2 FROM U) ORDER BY a", 1, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} Subquery and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "WITH x AS (SELECT a, b FROM T) SELECT a FROM x", 1, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} Common table expression")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT ALL a, b FROM T", 2, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} SELECT ALL")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT * FROM T", null, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} *")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT t.*, u.a FROM T t JOIN U u ON u.Id = t.Id", null, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} table.*")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a, [t].* FROM T AS [t]", null, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} [table].*")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TOP 5 a, b FROM T ORDER BY a", null, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} TOP")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT a, b FROM T", 2, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} DISTINCT")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT * FROM T", null, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} DISTINCT *")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a FROM T UNION SELECT b FROM U", 1, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} UNION")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a, b FROM T UNION ALL SELECT a, b FROM U ORDER BY a", 2, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} UNION ALL and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a FROM T INTERSECT SELECT a FROM U", 1, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} INTERSECT")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a, b FROM T EXCEPT SELECT a, b FROM U", 2, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} EXCEPT")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a FROM T WHERE a IN (SELECT a FROM U UNION SELECT a FROM V)", 1, false, DisplayName = $"SelectList {DatabaseTypes.SqlServer} UNION in a subquery")]
+    [DataRow(DatabaseTypes.SqlServer, "(SELECT a FROM T) UNION (SELECT a FROM U)", null, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} Queries in brackets")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT a, b FROM T ORDER BY a", 2, false, DisplayName = $"SelectList {DatabaseTypes.Sqlite} ORDER BY")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT a, rank() OVER w FROM T WINDOW w AS (ORDER BY a)", 2, false, DisplayName = $"SelectList {DatabaseTypes.Sqlite} WINDOW")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT *, rowid FROM T", null, false, DisplayName = $"SelectList {DatabaseTypes.Sqlite} * and another column")]
+    public void Analyse_SelectList_CountsColumnsAndFindsDistinctOrSetOperation(string databaseType, string sql, int? expectedColumnCount, bool expectedDistinctOrSetOperation)
+    {
+        // ARRANGE
+        SqlDialect dialect = SqlDialect.For(databaseType);
+
+        // ACT
+        SqlQueryShape shape = dialect.Analyse(sql);
+
+        // ASSERT
+        Assert.AreEqual(expectedColumnCount, shape.ColumnCount, "Invalid column count");
+        Assert.AreEqual(expectedDistinctOrSetOperation, shape.IsDistinctOrSetOperation, "Invalid DISTINCT or set operation");
+    }
+
     #endregion Analyse tests
 
     #region BuildCountSql and BuildPagedSql tests
@@ -338,12 +384,18 @@ public class SqlDialectTests
     [DataRow(DatabaseTypes.Sqlite, "WITH x AS (SELECT * FROM T) SELECT * FROM x ORDER BY a", "WITH x AS (SELECT * FROM T) SELECT COUNT(*) FROM (\nSELECT * FROM x\n) AS t", "WITH x AS (SELECT * FROM T) SELECT * FROM x ORDER BY a\nLIMIT {1} OFFSET {2}", DisplayName = $"PageableSql {DatabaseTypes.Sqlite} Common table expression")]
     [DataRow(DatabaseTypes.Sqlite, "SELECT * FROM T ORDER BY a; /* c", "SELECT COUNT(*) FROM (\nSELECT * FROM T\n) AS t", "SELECT * FROM T ORDER BY a\nLIMIT {1} OFFSET {2}", DisplayName = $"PageableSql {DatabaseTypes.Sqlite} Unclosed trailing block comment")]
     [DataRow(DatabaseTypes.SqlServer, "SELECT * FROM T WHERE a = {0} ORDER BY b DESC", "SELECT COUNT(*) FROM (\nSELECT * FROM T WHERE a = {0}\n) AS t", "SELECT * FROM T WHERE a = {0} ORDER BY b DESC\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} ORDER BY")]
-    [DataRow(DatabaseTypes.SqlServer, "SELECT * FROM T -- c", "SELECT COUNT(*) FROM (\nSELECT * FROM T\n) AS t", "SELECT * FROM (\nSELECT * FROM T\n) AS t\nORDER BY (SELECT NULL)\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} No ORDER BY")]
-    [DataRow(DatabaseTypes.SqlServer, "WITH x AS (SELECT * FROM T) SELECT a FROM x UNION SELECT a FROM U OPTION (MAXDOP 1)", "WITH x AS (SELECT * FROM T) SELECT COUNT(*) FROM (\nSELECT a FROM x UNION SELECT a FROM U\n) AS t\nOPTION (MAXDOP 1)", "WITH x AS (SELECT * FROM T) SELECT * FROM (\nSELECT a FROM x UNION SELECT a FROM U\n) AS t\nORDER BY (SELECT NULL)\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY\nOPTION (MAXDOP 1)", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} UNION with a common table expression and OPTION, without ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT * FROM T -- c", "SELECT COUNT(*) FROM (\nSELECT * FROM T\n) AS t", "SELECT * FROM T\nORDER BY (SELECT NULL)\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} No ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "WITH x AS (SELECT * FROM T) SELECT a FROM x UNION SELECT a FROM U OPTION (MAXDOP 1)", "WITH x AS (SELECT * FROM T) SELECT COUNT(*) FROM (\nSELECT a FROM x UNION SELECT a FROM U\n) AS t (c1)\nOPTION (MAXDOP 1)", "WITH x AS (SELECT * FROM T) SELECT a FROM x UNION SELECT a FROM U\nORDER BY 1\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY\nOPTION (MAXDOP 1)", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} UNION with a common table expression and OPTION, without ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT Name, COUNT(*) FROM T GROUP BY Name", "SELECT COUNT(*) FROM (\nSELECT Name, COUNT(*) FROM T GROUP BY Name\n) AS t (c1, c2)", "SELECT Name, COUNT(*) FROM T GROUP BY Name\nORDER BY (SELECT NULL)\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} Unnamed column, without ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT a.Id, b.Id FROM A a JOIN B b ON b.AId = a.Id ORDER BY a.Id", "SELECT COUNT(*) FROM (\nSELECT a.Id, b.Id FROM A a JOIN B b ON b.AId = a.Id\n) AS t (c1, c2)", "SELECT a.Id, b.Id FROM A a JOIN B b ON b.AId = a.Id ORDER BY a.Id\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} Repeated column name")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT UPPER(a) FROM T", "SELECT COUNT(*) FROM (\nSELECT DISTINCT UPPER(a) FROM T\n) AS t (c1)", "SELECT DISTINCT UPPER(a) FROM T\nORDER BY 1\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} DISTINCT, without ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT * FROM T", "SELECT COUNT(*) FROM (\nSELECT DISTINCT * FROM T\n) AS t", "SELECT DISTINCT * FROM T\nORDER BY 1\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} DISTINCT *, without ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "(SELECT a FROM T) UNION ALL (SELECT a FROM U)", "SELECT COUNT(*) FROM (\n(SELECT a FROM T) UNION ALL (SELECT a FROM U)\n) AS t", "(SELECT a FROM T) UNION ALL (SELECT a FROM U)\nORDER BY 1\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} Queries in brackets, without ORDER BY")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT Name, COUNT(*) FROM T GROUP BY Name", "SELECT COUNT(*) FROM (\nSELECT Name, COUNT(*) FROM T GROUP BY Name\n) AS t", "SELECT Name, COUNT(*) FROM T GROUP BY Name\nLIMIT {1} OFFSET {2}", DisplayName = $"PageableSql {DatabaseTypes.Sqlite} Unnamed column, without ORDER BY")]
     [DataRow(DatabaseTypes.SqlServer, "SELECT * FROM T ORDER BY a OPTION (RECOMPILE);", "SELECT COUNT(*) FROM (\nSELECT * FROM T\n) AS t\nOPTION (RECOMPILE)", "SELECT * FROM T ORDER BY a\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY\nOPTION (RECOMPILE)", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} OPTION")]
     [DataRow(DatabaseTypes.SqlServer, "WITH x AS (SELECT * FROM T) SELECT * FROM x ORDER BY a", "WITH x AS (SELECT * FROM T) SELECT COUNT(*) FROM (\nSELECT * FROM x\n) AS t", "WITH x AS (SELECT * FROM T) SELECT * FROM x ORDER BY a\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} Common table expression")]
-    [DataRow(DatabaseTypes.SqlServer, ";WITH x AS (SELECT * FROM T) SELECT * FROM x", ";WITH x AS (SELECT * FROM T) SELECT COUNT(*) FROM (\nSELECT * FROM x\n) AS t", ";WITH x AS (SELECT * FROM T) SELECT * FROM (\nSELECT * FROM x\n) AS t\nORDER BY (SELECT NULL)\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} ;WITH without ORDER BY")]
-    [DataRow(DatabaseTypes.SqlServer, "WITH XMLNAMESPACES ('urn:x' AS x) SELECT a FROM T", "WITH XMLNAMESPACES ('urn:x' AS x) SELECT COUNT(*) FROM (\nSELECT a FROM T\n) AS t", "WITH XMLNAMESPACES ('urn:x' AS x) SELECT * FROM (\nSELECT a FROM T\n) AS t\nORDER BY (SELECT NULL)\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} XMLNAMESPACES without ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, ";WITH x AS (SELECT * FROM T) SELECT * FROM x", ";WITH x AS (SELECT * FROM T) SELECT COUNT(*) FROM (\nSELECT * FROM x\n) AS t", ";WITH x AS (SELECT * FROM T) SELECT * FROM x\nORDER BY (SELECT NULL)\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} ;WITH without ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "WITH XMLNAMESPACES ('urn:x' AS x) SELECT a FROM T", "WITH XMLNAMESPACES ('urn:x' AS x) SELECT COUNT(*) FROM (\nSELECT a FROM T\n) AS t (c1)", "WITH XMLNAMESPACES ('urn:x' AS x) SELECT a FROM T\nORDER BY (SELECT NULL)\nOFFSET {2} ROWS FETCH NEXT {1} ROWS ONLY", DisplayName = $"PageableSql {DatabaseTypes.SqlServer} XMLNAMESPACES without ORDER BY")]
     [DataRow(DatabaseTypes.Sqlite, ";WITH x AS (SELECT * FROM T) SELECT * FROM x ORDER BY a", ";WITH x AS (SELECT * FROM T) SELECT COUNT(*) FROM (\nSELECT * FROM x\n) AS t", ";WITH x AS (SELECT * FROM T) SELECT * FROM x ORDER BY a\nLIMIT {1} OFFSET {2}", DisplayName = $"PageableSql {DatabaseTypes.Sqlite} ;WITH")]
     public void BuildCountSqlAndBuildPagedSql_PageableSql_BuildsCountAndPagedSql(string databaseType, string sql, string expectedCountSql, string expectedPagedSql)
     {
