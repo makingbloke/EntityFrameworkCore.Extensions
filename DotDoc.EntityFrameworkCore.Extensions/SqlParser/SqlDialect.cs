@@ -485,37 +485,49 @@ internal abstract class SqlDialect
     /// <param name="queryEndIndex">The index of the first token after the main query (its ORDER BY or trailing clause, or past the last token).</param>
     /// <returns>
     /// The number of columns, or <see langword="null"/> if they can't be counted: a column is <c>*</c> or <c>table.*</c> (as many columns
-    /// as the table has), the query uses TOP (whose value would be read as a column), or it starts with a bracket.
+    /// as the table has), or the query uses TOP (whose value would be read as a column).
     /// </returns>
     private static int? CountColumns(IReadOnlyList<SqlToken> tokens, int queryIndex, int queryEndIndex)
     {
-        if (!tokens[queryIndex].IsWord("SELECT"))
+        // A set operation takes its column names from its first query, so for a query that starts with brackets, e.g.
+        // (SELECT ...) UNION (SELECT ...), count the first SELECT inside them, whose select list can end at its close bracket.
+        int selectIndex = queryIndex;
+        int selectEndIndex = queryEndIndex;
+
+        while (tokens[selectIndex].Type == SqlTokenType.OpenBracket)
+        {
+            selectEndIndex = FindCloseBracket(tokens, selectIndex);
+            selectIndex++;
+        }
+
+        if (!tokens[selectIndex].IsWord("SELECT"))
         {
             return null;
         }
 
-        int i = queryIndex + 1;
+        int i = selectIndex + 1;
 
-        if (i < queryEndIndex && (tokens[i].IsWord("ALL") || tokens[i].IsWord("DISTINCT")))
+        if (i < selectEndIndex && (tokens[i].IsWord("ALL") || tokens[i].IsWord("DISTINCT")))
         {
             i++;
         }
 
-        if (i >= queryEndIndex || tokens[i].IsWord("TOP"))
+        if (i >= selectEndIndex || tokens[i].IsWord("TOP"))
         {
             return null;
         }
 
-        // The select list ends at the first top level keyword that can follow it (or the end of the query, e.g. SELECT 1, 2), and each
-        // top level comma starts another column. Commas in brackets (function arguments, subqueries) are inside a column.
+        // The select list ends at the first keyword at the SELECT's own depth that can follow it (or the end of the query, e.g. SELECT 1, 2),
+        // and each comma at that depth starts another column. Commas in brackets (function arguments, subqueries) are inside a column.
+        int depth = tokens[selectIndex].Depth;
         int count = 0;
         int columnStart = i;
 
         while (true)
         {
-            bool atEnd = i == queryEndIndex || (tokens[i].Depth == 0 && IsSelectListEnd(tokens, i, queryEndIndex));
+            bool atEnd = i == selectEndIndex || (tokens[i].Depth == depth && IsSelectListEnd(tokens, i, selectEndIndex));
 
-            if (atEnd || (tokens[i].Depth == 0 && tokens[i].Type == SqlTokenType.Symbol && tokens[i].Text == ","))
+            if (atEnd || (tokens[i].Depth == depth && tokens[i].Type == SqlTokenType.Symbol && tokens[i].Text == ","))
             {
                 if (i == columnStart || IsAllColumns(tokens, columnStart, i - 1))
                 {
@@ -537,17 +549,17 @@ internal abstract class SqlDialect
     }
 
     /// <summary>
-    /// Check if a top level token starts the clause that ends a select list.
+    /// Check if a token at the SELECT's own depth starts the clause that ends a select list.
     /// </summary>
     /// <param name="tokens">The tokens.</param>
     /// <param name="index">The index of the token.</param>
-    /// <param name="queryEndIndex">The index of the first token after the main query.</param>
+    /// <param name="queryEndIndex">The index of the first token after the query (for a query in brackets, its close bracket).</param>
     /// <returns><see langword="true"/> if it does, otherwise <see langword="false"/>.</returns>
     private static bool IsSelectListEnd(IReadOnlyList<SqlToken> tokens, int index, int queryEndIndex)
     {
         SqlToken token = tokens[index];
 
-        // GROUP and WINDOW can also be at the top level of a column: WITHIN GROUP (ORDER BY ...) after STRING_AGG, PERCENTILE_CONT etc.,
+        // GROUP and WINDOW can also be at the same depth as the SELECT, in a column: WITHIN GROUP (ORDER BY ...) after STRING_AGG, PERCENTILE_CONT etc.,
         // and a column or alias called Window (not a reserved word in SQL Server). So they only end the list as GROUP BY and as the
         // WINDOW clause (WINDOW name AS (...)).
         if (token.IsWord("GROUP"))

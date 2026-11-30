@@ -640,6 +640,8 @@ public class ExecutePagedQueryTests
     [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.Sqlite} UNION and ORDER BY")]
     [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} UNION and ORDER BY")]
     [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, STRING_AGG(CAST(Id AS nvarchar(10)), ',') WITHIN GROUP (ORDER BY Id), COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} WITHIN GROUP")]
+    [DataRow(DatabaseTypes.SqlServer, "(SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField) UNION ALL (SELECT 'D', 1)", 4L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} Queries in brackets")]
+    [DataRow(DatabaseTypes.SqlServer, "(SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField) UNION ALL (SELECT 'D', 1) ORDER BY TestField", 4L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} Queries in brackets and ORDER BY")]
     public async Task ExecutePagedQueryAsync_UnnamedColumn_ReturnsPage(string databaseType, string sql, long expectedRecordCount, string? expectedValues)
     {
         // ARRANGE

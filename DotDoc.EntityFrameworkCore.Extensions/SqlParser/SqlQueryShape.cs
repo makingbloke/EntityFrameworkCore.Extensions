@@ -101,8 +101,8 @@ internal sealed class SqlQueryShape
     public bool IsDistinctOrSetOperation { get; }
 
     /// <summary>
-    /// Gets the number of columns in the main query's select list (the first one, for a set operation), or <see langword="null"/> if they
-    /// can't be counted: a column is <c>*</c> or <c>table.*</c>, the query uses TOP, or it starts with a bracket.
+    /// Gets the number of columns in the main query's select list (the first one, for a set operation, even in brackets), or
+    /// <see langword="null"/> if they can't be counted: a column is <c>*</c> or <c>table.*</c>, or the query uses TOP.
     /// </summary>
     public int? ColumnCount { get; }
 

@@ -141,6 +141,11 @@ public static class ExecuteExtensions
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="page"/> is negative, or <paramref name="pageSize"/> is zero or negative.</exception>
     /// <exception cref="NotSupportedException">The SQL is not a SELECT query, is already paged (e.g. it has a LIMIT or OFFSET clause), or uses a clause that can't be paged (SQL Server TOP, FOR XML or FOR JSON).</exception>
     /// <exception cref="UnsupportedDatabaseTypeException">The database provider is not SQLite or SQL Server.</exception>
+    /// <remarks>
+    /// On SQL Server, if the select list (the first one, for a set operation) contains <c>*</c> or <c>table.*</c>, every other column must have a
+    /// name (e.g. <c>COUNT(*) OVER () AS Total</c>), as the rows are counted by selecting from the query, and SQL Server needs every column it
+    /// selects from to have a name.
+    /// </remarks>
     public static async Task<PagedQueryResult<TSource>> ExecutePagedQueryAsync<TSource>(this DatabaseFacade database, FormattableString sql, long page, long pageSize, CancellationToken cancellationToken = default)
         where TSource : class
     {
@@ -169,6 +174,11 @@ public static class ExecuteExtensions
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="page"/> is negative, or <paramref name="pageSize"/> is zero or negative.</exception>
     /// <exception cref="NotSupportedException">The SQL is not a SELECT query, is already paged (e.g. it has a LIMIT or OFFSET clause), or uses a clause that can't be paged (SQL Server TOP, FOR XML or FOR JSON).</exception>
     /// <exception cref="UnsupportedDatabaseTypeException">The database provider is not SQLite or SQL Server.</exception>
+    /// <remarks>
+    /// On SQL Server, if the select list (the first one, for a set operation) contains <c>*</c> or <c>table.*</c>, every other column must have a
+    /// name (e.g. <c>COUNT(*) OVER () AS Total</c>), as the rows are counted by selecting from the query, and SQL Server needs every column it
+    /// selects from to have a name.
+    /// </remarks>
     public static async Task<PagedQueryResult<TSource>> ExecutePagedQueryAsync<TSource>(this DatabaseFacade database, string sql, long page, long pageSize, CancellationToken cancellationToken = default, params IEnumerable<object?> parameters)
         where TSource : class
     {

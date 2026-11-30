@@ -84,6 +84,11 @@ The SQL is not a SELECT query, is already paged \(e\.g\. it has a LIMIT or OFFSE
 [UnsupportedDatabaseTypeException](UnsupportedDatabaseTypeException 'DotDoc\.EntityFrameworkCore\.Extensions\.DatabaseType\.UnsupportedDatabaseTypeException')  
 The database provider is not SQLite or SQL Server\.
 
+### Remarks
+On SQL Server, if the select list \(the first one, for a set operation\) contains `*` or `table.*`, every other column must have a
+name \(e\.g\. `COUNT(*) OVER () AS Total`\), as the rows are counted by selecting from the query, and SQL Server needs every column it
+selects from to have a name\.
+
 <a name='DotDoc.EntityFrameworkCore.Extensions.Execute.ExecuteExtensions.ExecutePagedQueryAsync_TSource_(thisMicrosoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.FormattableString,long,long,System.Threading.CancellationToken)'></a>
 
 ## ExecuteExtensions\.ExecutePagedQueryAsync\<TSource\>\(this DatabaseFacade, FormattableString, long, long, CancellationToken\) Method
@@ -153,3 +158,8 @@ The SQL is not a SELECT query, is already paged \(e\.g\. it has a LIMIT or OFFSE
 
 [UnsupportedDatabaseTypeException](UnsupportedDatabaseTypeException 'DotDoc\.EntityFrameworkCore\.Extensions\.DatabaseType\.UnsupportedDatabaseTypeException')  
 The database provider is not SQLite or SQL Server\.
+
+### Remarks
+On SQL Server, if the select list \(the first one, for a set operation\) contains `*` or `table.*`, every other column must have a
+name \(e\.g\. `COUNT(*) OVER () AS Total`\), as the rows are counted by selecting from the query, and SQL Server needs every column it
+selects from to have a name\.
