@@ -17,10 +17,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Bugs
 
-46. **The new column count stops at the `GROUP` of `WITHIN GROUP`, so a query that worked before ea4e36c now fails on SQL Server** (high, count reproduced; SQL Server error not run).
-    * **Why:** `IsSelectListEnd` (`SqlDialect.cs:544-548`) takes any top level `GROUP` as the end of the select list, and the `GROUP` of `WITHIN GROUP (ORDER BY ...)` is at the top level.
-    * **Example:** `SELECT Name, STRING_AGG(Code, ',') WITHIN GROUP (ORDER BY Code) AS Codes, MAX(Id) AS MaxId FROM T GROUP BY Name` counts 2 columns for 3, so the count query's `AS t (c1, c2)` fails with Msg 8158. `WINDOW` isn't reserved in SQL Server, so a column or alias called `Window` ends the list early too.
-    * **Fix:** only end the list at `GROUP` followed by `BY`, and at `WINDOW` followed by `name AS (`; add `SelectList` rows for both to `SqlDialectTests`.
 47. **The GetRows methods fail for an entity type with an `AutoInclude()` navigation** (medium, reproduced).
     * **Why:** `ReadEntityRowsAsync` (`ExecuteUpdateExtensions.cs:528-538`) ignores query filters but not auto-includes, so EF Core joins the navigation onto the `FromSqlRaw` and refuses to compose over the non-composable statement. Nothing is changed, but the `InvalidOperationException` ("'FromSql' or 'SqlQuery' was called with non-composable SQL...") isn't documented.
     * **Fix:** add `.IgnoreAutoIncludes()` beside `.IgnoreQueryFilters()` (checked: the row is returned and deleted), and add a test.
@@ -117,9 +113,8 @@ Checked and found fine, so these don't need looking at again:
 68. **Missing tests** (low, read).
     * NOCASE ignores trailing spaces (`'abc'` = `'ABC '`), which matters for unique indexes; add a row (e.g. to `UseSqliteNoCaseReplacement_UniqueIndex_RejectsExpandedDuplicate`, renamed).
     * `SqliteNoCaseFunctionsTests.ExecuteSqlAsync`'s `useNoCaseReplacement` parameter (line 703) is always `true`; remove it, or add the built-in case it was meant for.
-    * Tests for items 46, 47 and 48.
+    * Tests for items 47 and 48.
 69. **DisplayNames that don't follow the convention** (low, read).
-    * `ExecutePagedQueryTests.cs:630-641`: all 12 rows of `ExecutePagedQueryAsync_UnnamedColumn_ReturnsPage` are `$"UnnamedColumn{DatabaseTypes...}`, with no space ("UnnamedColumnsqlite GROUP BY...").
     * The `..._TptOrTpcInheritance_ThrowsNotSupportedException` rows (`ExecuteDeleteGetRowsTests.cs:618-621`, `ExecuteInsertGetRowTests.cs:509-512`, `ExecuteUpdateGetRowsTests.cs:568-571`, `ExecuteUpsertGetRowsTests.cs:812-815`) are `"TPT sqlite"` / `"TPC sqlite"`, not starting with the scenario: `$"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT"`.
 70. **Test comments out of date, and typos** (low, read).
     * `Data\Context.cs:140-142`: the comment gives model-building exceptions as the only reason for `EnableServiceProviderCaching(false)`; each test's own model and query cache are the bigger reasons. Also "By the default" → "By default", line 170 "Setup the model" → "Set up the model", line 173 "non stemming" → "non-stemming".
