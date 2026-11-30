@@ -189,7 +189,7 @@ public class FreeTextSearchFunctionTests
     public async Task FreeTextSearch_SqliteStemmingTableMissing_ThrowsSqliteException()
     {
         // ARRANGE
-        // Assign a non existent stemming table name to the free text table.
+        // Assign a non-existent stemming table name to the free text table.
         string stemmingTableName = "NonExistentTableName";
 
         using Context context = await DatabaseUtils.OpenDatabaseAsync(

@@ -67,7 +67,7 @@ public class ExecuteUpsertGetRowsTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetRowsAsync with Null UpsertSettersBuilder setPropertyCalls parameter.
+    /// Test ExecuteUpsertGetRowsAsync with Null UpdateSettersBuilder setPropertyCalls parameter.
     /// </summary>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
@@ -97,7 +97,7 @@ public class ExecuteUpsertGetRowsTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetRowsAsync update records with update parameters only.
+    /// Test ExecuteUpsertGetRowsAsync updating records with update parameters only.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <param name="count">Number of records to upsert.</param>
@@ -136,6 +136,8 @@ public class ExecuteUpsertGetRowsTests
             .ConfigureAwait(false);
 
         // ASSERT
+        Assert.HasCount(count, rows, "Unexpected count");
+
         long id = startId;
         foreach (TestTable1 row in rows.OrderBy(r => r.Id))
         {
@@ -147,7 +149,7 @@ public class ExecuteUpsertGetRowsTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetRowsAsync update records with update and insert parameters.
+    /// Test ExecuteUpsertGetRowsAsync updating records with update and insert parameters.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <param name="count">Number of records to upsert.</param>
@@ -191,6 +193,8 @@ public class ExecuteUpsertGetRowsTests
             .ConfigureAwait(false);
 
         // ASSERT
+        Assert.HasCount(count, rows, "Unexpected count");
+
         long id = startId;
         foreach (TestTable1 row in rows.OrderBy(r => r.Id))
         {
@@ -202,7 +206,7 @@ public class ExecuteUpsertGetRowsTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetRowsAsync insert record with update parameters only.
+    /// Test ExecuteUpsertGetRowsAsync inserting a record with update parameters only.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -239,7 +243,7 @@ public class ExecuteUpsertGetRowsTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetRowsAsync insert record with update and insert parameters.
+    /// Test ExecuteUpsertGetRowsAsync inserting a record with update and insert parameters.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -331,7 +335,7 @@ public class ExecuteUpsertGetRowsTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetRowsAsync insert record without the RETURNING (SQLite) / OUTPUT (SQL Server) clause.
+    /// Test ExecuteUpsertGetRowsAsync inserting a record without the RETURNING (SQLite) / OUTPUT (SQL Server) clause.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -380,7 +384,7 @@ public class ExecuteUpsertGetRowsTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetRowsAsync update records without the RETURNING (SQLite) / OUTPUT (SQL Server) clause.
+    /// Test ExecuteUpsertGetRowsAsync updating records without the RETURNING (SQLite) / OUTPUT (SQL Server) clause.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -825,10 +829,10 @@ public class ExecuteUpsertGetRowsTests
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>EF Core can't read the upserted rows of a hierarchy without a discriminator, so it must throw before anything is run, including the transaction.</remarks>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"TPT {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"TPC {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"TPT {DatabaseTypes.SqlServer}")]
-    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"TPC {DatabaseTypes.SqlServer}")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT")]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPC")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPT")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPC")]
     public async Task ExecuteUpsertGetRowsAsync_TptOrTpcInheritance_ThrowsNotSupportedException(string databaseType, bool tablePerConcreteType)
     {
         // ARRANGE
@@ -1086,7 +1090,7 @@ public class ExecuteUpsertGetRowsTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetRowsAsync insert record when the query has chained Where calls.
+    /// Test ExecuteUpsertGetRowsAsync inserting a record when the query has chained Where calls.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <param name="whereCount">The number of chained Where calls.</param>

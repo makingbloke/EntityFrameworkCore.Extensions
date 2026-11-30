@@ -9,7 +9,7 @@ namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Execute;
 /// <summary>
 /// Retry Once Execution Strategy.
 /// An execution strategy that retries an operation once, straight away, if it fails with a <see cref="TimeoutException"/>
-/// (the transient error <see cref="CommandRecordingInterceptor"/> simulates).
+/// (the transient error <see cref="CommandRecordingInterceptor"/> and <see cref="ExecuteUpdate.CommitFailingTransactionInterceptor"/> simulate).
 /// </summary>
 internal sealed class RetryOnceExecutionStrategy : ExecutionStrategy
 {

@@ -58,14 +58,13 @@ public class CreateGuidTests
     /// Test CreateGuid creates a valid Guid.
     /// </summary>
     /// <param name="databaseType">The database type.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"SingleCall {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"SingleCall {DatabaseTypes.SqlServer}")]
-    public async Task CreateGuid_SingleCall_ReturnsValidGuid(string databaseType)
+    public void CreateGuid_SingleCall_ReturnsValidGuid(string databaseType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
 
         // ACT
         Guid guid = context.Database.CreateGuid();

@@ -9,7 +9,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model.FreeTextSearch;
 
 /// <summary>
-/// Free Text Entity, for tests of a free text table mapped as an ordinary entity type rather than a shared type entity.
+/// Unshared Free Text, for tests of a free text table mapped as an ordinary entity type rather than a shared type entity.
 /// </summary>
 /// <remarks>It isn't in <see cref="Context"/>'s model: a test adds it with its custom model creation actions.</remarks>
 public class UnsharedFreeText

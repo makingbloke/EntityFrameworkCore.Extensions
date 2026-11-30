@@ -30,7 +30,7 @@ public class UnsupportedDatabaseTypeExceptionTests
     }
 
     /// <summary>
-    /// Test UnsupportedDatabaseTypeException(string ParamName, Exception InnerException) constructor.
+    /// Test UnsupportedDatabaseTypeException(string paramName, Exception innerException) constructor.
     /// </summary>
     [TestMethod]
     public void Constructor_ParamNameAndInnerException_SetsBoth()

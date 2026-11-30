@@ -73,8 +73,8 @@ public class SqliteNoCaseFunctionsTests
         // ARRANGE
 
         // ACT
-        string? builtInResult = await this.ExecuteSqlAsync<string?>(builtInSql, useNoCaseReplacement: true).ConfigureAwait(false);
-        string? noCaseResult = await this.ExecuteSqlAsync<string?>(noCaseSql, useNoCaseReplacement: true).ConfigureAwait(false);
+        string? builtInResult = await this.ExecuteSqlAsync<string?>(builtInSql).ConfigureAwait(false);
+        string? noCaseResult = await this.ExecuteSqlAsync<string?>(noCaseSql).ConfigureAwait(false);
 
         // ASSERT
         Assert.AreEqual(expectedBuiltIn, builtInResult, "Invalid built-in result");
@@ -137,10 +137,10 @@ public class SqliteNoCaseFunctionsTests
         // ARRANGE
         string builtInSql = string.Format(CultureInfo.InvariantCulture, sql, string.Empty);
         string noCaseSql = string.Format(CultureInfo.InvariantCulture, sql, SqliteUnicodeFunctionNames.NoCasePrefix);
-        string? expected = await this.ExecuteSqlAsync<string?>(builtInSql, useNoCaseReplacement: true).ConfigureAwait(false);
+        string? expected = await this.ExecuteSqlAsync<string?>(builtInSql).ConfigureAwait(false);
 
         // ACT
-        string? result = await this.ExecuteSqlAsync<string?>(noCaseSql, useNoCaseReplacement: true).ConfigureAwait(false);
+        string? result = await this.ExecuteSqlAsync<string?>(noCaseSql).ConfigureAwait(false);
 
         // ASSERT
         Assert.AreEqual(expected, result, "Result doesn't match the built-in function");
@@ -237,7 +237,7 @@ public class SqliteNoCaseFunctionsTests
         // ARRANGE
 
         // ACT
-        string? result = await this.ExecuteSqlAsync<string?>(sql, useNoCaseReplacement: true).ConfigureAwait(false);
+        string? result = await this.ExecuteSqlAsync<string?>(sql).ConfigureAwait(false);
 
         // ASSERT
         Assert.AreEqual(expected, result, "Result doesn't match the built-in function");
@@ -354,7 +354,7 @@ public class SqliteNoCaseFunctionsTests
         // ARRANGE
 
         // ACT
-        bool? result = await this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", useNoCaseReplacement: true, pattern, value).ConfigureAwait(false);
+        bool? result = await this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", pattern, value).ConfigureAwait(false);
 
         // ASSERT
         Assert.AreEqual(expected, result, "Invalid result");
@@ -394,7 +394,7 @@ public class SqliteNoCaseFunctionsTests
         // ARRANGE
 
         // ACT
-        bool? result = await this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}}, {{2}})", useNoCaseReplacement: true, pattern, value, escape).ConfigureAwait(false);
+        bool? result = await this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}}, {{2}})", pattern, value, escape).ConfigureAwait(false);
 
         // ASSERT
         Assert.AreEqual(expected, result, "Invalid result");
@@ -417,7 +417,7 @@ public class SqliteNoCaseFunctionsTests
 
         // ACT / ASSERT
         SqliteException exception = await Assert.ThrowsExactlyAsync<SqliteException>(
-            () => this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, 'a', {{1}})", useNoCaseReplacement: true, pattern, escape),
+            () => this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, 'a', {{1}})", pattern, escape),
             "Unexpected exception")
             .ConfigureAwait(false);
 
@@ -440,7 +440,7 @@ public class SqliteNoCaseFunctionsTests
         // ACT
         // nocase_like can't see the test's cancellation token, so the query runs on another thread and the wait observes the token, which the
         // timeout cancels. A slow match then fails the test rather than hanging the run.
-        bool? result = await Task.Run(() => this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", useNoCaseReplacement: true, pattern, value), this._testContext.CancellationToken)
+        bool? result = await Task.Run(() => this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", pattern, value), this._testContext.CancellationToken)
             .WaitAsync(this._testContext.CancellationToken)
             .ConfigureAwait(false);
 
@@ -463,7 +463,7 @@ public class SqliteNoCaseFunctionsTests
         // ACT
         // nocase_like can't see the test's cancellation token, so the query runs on another thread and the wait observes the token, which the
         // timeout cancels. A slow match then fails the test rather than hanging the run.
-        bool? result = await Task.Run(() => this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", useNoCaseReplacement: true, pattern, value), this._testContext.CancellationToken)
+        bool? result = await Task.Run(() => this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, {{1}})", pattern, value), this._testContext.CancellationToken)
             .WaitAsync(this._testContext.CancellationToken)
             .ConfigureAwait(false);
 
@@ -494,7 +494,7 @@ public class SqliteNoCaseFunctionsTests
 
         // ACT / ASSERT
         SqliteException exception = await Assert.ThrowsExactlyAsync<SqliteException>(
-            () => this.ExecuteSqlAsync<bool?>(sql, useNoCaseReplacement: true, pattern),
+            () => this.ExecuteSqlAsync<bool?>(sql, pattern),
             "Unexpected exception")
             .ConfigureAwait(false);
 
@@ -512,7 +512,7 @@ public class SqliteNoCaseFunctionsTests
         string pattern = new('é', 25_000);
 
         // ACT
-        bool? result = await this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, 'a')", useNoCaseReplacement: true, pattern).ConfigureAwait(false);
+        bool? result = await this.ExecuteSqlAsync<bool?>($"SELECT {SqliteUnicodeFunctionNames.NoCaseLikeFunction}({{0}}, 'a')", pattern).ConfigureAwait(false);
 
         // ASSERT
         Assert.IsFalse(result, "Invalid result");
@@ -533,7 +533,7 @@ public class SqliteNoCaseFunctionsTests
         // ARRANGE
 
         // ACT
-        bool? result = await this.ExecuteSqlAsync<bool?>(sql, useNoCaseReplacement: true).ConfigureAwait(false);
+        bool? result = await this.ExecuteSqlAsync<bool?>(sql).ConfigureAwait(false);
 
         // ASSERT
         Assert.AreEqual(expected, result, "Invalid result");
@@ -689,30 +689,23 @@ public class SqliteNoCaseFunctionsTests
     private Task<T> ExecuteFunctionAsync<T>(string functionName, params string?[] arguments)
     {
         string sql = $"SELECT {functionName}({string.Join(", ", arguments.Select((_, index) => $"{{{index}}}"))})";
-        return this.ExecuteSqlAsync<T>(sql, useNoCaseReplacement: true, arguments);
+        return this.ExecuteSqlAsync<T>(sql, arguments);
     }
 
     /// <summary>
-    /// Runs a SQL query with a single scalar result on SQLite.
+    /// Runs a SQL query with a single scalar result on SQLite, with UseSqliteNoCaseReplacement.
     /// </summary>
     /// <typeparam name="T">The type of the result.</typeparam>
     /// <param name="sql">The SQL, with <c>{0}</c>, <c>{1}</c>... where the arguments go.</param>
-    /// <param name="useNoCaseReplacement">Whether to call UseSqliteNoCaseReplacement.</param>
     /// <param name="arguments">The arguments. A <see langword="null"/> argument is passed as a SQL NULL literal, the others as parameters.</param>
     /// <returns>The result.</returns>
-    private async Task<T> ExecuteSqlAsync<T>(string sql, bool useNoCaseReplacement, params string?[] arguments)
+    private async Task<T> ExecuteSqlAsync<T>(string sql, params string?[] arguments)
     {
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             DatabaseTypes.Sqlite,
             createNew: false,
-            customConfigurationActions: optionsBuilder =>
-            {
-                if (useNoCaseReplacement)
-                {
-                    optionsBuilder.UseSqliteNoCaseReplacement();
-                }
-            })
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement())
             .ConfigureAwait(false);
 
         List<string> sqlArguments = [];

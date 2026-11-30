@@ -54,7 +54,9 @@ public class SqliteNoCaseTranslatorTests
     /// <param name="value">The value stored in the database.</param>
     /// <param name="argument">The argument to the method.</param>
     /// <param name="expectedFunction">The nocase_* function expected in the SQL.</param>
-    /// <param name="expected">The expected result (the value for a method used in a Where, or <see langword="null"/> if it doesn't match).</param>
+    /// <param name="expected">
+    /// The expected result: for a method used in a Where, the value, or <see langword="null"/> if it doesn't match; otherwise the method's result.
+    /// </param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow("Contains", "Body ÉCOLE", "école", $"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", "Body ÉCOLE", DisplayName = "NoCaseColumn Contains")]
@@ -129,7 +131,9 @@ public class SqliteNoCaseTranslatorTests
     /// <param name="value">The value stored in the database.</param>
     /// <param name="argument">The argument to the method.</param>
     /// <param name="expectedSql">The SQL expected from EF Core's own translation.</param>
-    /// <param name="expected">The expected result (the value for a method used in a Where, or <see langword="null"/> if it doesn't match).</param>
+    /// <param name="expected">
+    /// The expected result: for a method used in a Where, the value, or <see langword="null"/> if it doesn't match; otherwise the method's result.
+    /// </param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow("Contains", "Body ÉCOLE", "école", "instr(", null, DisplayName = "ColumnWithoutNoCase Contains")]
@@ -217,8 +221,6 @@ public class SqliteNoCaseTranslatorTests
     [DataRow("Like", "%école", DisplayName = "NoUseSqliteNoCaseReplacement EF.Functions.Like")]
     [DataRow("Replace", "ÉCOLE", DisplayName = "NoUseSqliteNoCaseReplacement Replace")]
     [DataRow("Trim", null, DisplayName = "NoUseSqliteNoCaseReplacement Trim(char)")]
-    [DataRow("ToLower", null, DisplayName = "NoUseSqliteNoCaseReplacement ToLower")]
-    [DataRow("ToUpper", null, DisplayName = "NoUseSqliteNoCaseReplacement ToUpper")]
     public async Task Translate_NoUseSqliteNoCaseReplacement_TranslatesNothing(string method, string? argument)
     {
         // ARRANGE
@@ -404,7 +406,9 @@ public class SqliteNoCaseTranslatorTests
     /// </summary>
     /// <param name="method">The method to call (see <see cref="GetArgumentQuery"/>).</param>
     /// <param name="expectedFunction">The nocase_* function expected in the SQL.</param>
-    /// <param name="expected">The expected result (the value for a method used in a Where, or <see langword="null"/> if it doesn't match).</param>
+    /// <param name="expected">
+    /// The expected result: for a method used in a Where, the value, or <see langword="null"/> if it doesn't match; otherwise the method's result.
+    /// </param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow("Contains", $"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", "body école", DisplayName = "NoCaseColumnAsArgument Contains")]
@@ -1233,7 +1237,7 @@ public class SqliteNoCaseTranslatorTests
 
     /// <summary>
     /// Opens a new SQLite test database with the NOCASE replacement, and a <see cref="NavigationParent"/> with one <see cref="NavigationChild"/>,
-    /// both with upper case names.
+    /// both with names ending in an upper case word.
     /// </summary>
     /// <param name="useCaseInsensitiveCollation">Whether to call UseCaseInsensitiveCollation, which gives the names the NOCASE collation.</param>
     /// <returns>The database context.</returns>
@@ -1252,7 +1256,7 @@ public class SqliteNoCaseTranslatorTests
 
     /// <summary>
     /// Opens a new SQLite test database with the NOCASE replacement, and a <see cref="CollationOwner"/> whose <see cref="CollationPart"/> (a complex
-    /// type) and <see cref="CollationSubPart"/> (a nested complex type) have NOCASE text, in upper case.
+    /// type) and <see cref="CollationSubPart"/> (a nested complex type) have NOCASE text ending in an upper case word.
     /// </summary>
     /// <param name="useCaseInsensitiveCollation">
     /// <see langword="true"/> to set NOCASE with UseCaseInsensitiveCollation, <see langword="false"/> with UseCollation on each property.

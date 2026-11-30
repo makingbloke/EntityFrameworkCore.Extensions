@@ -192,14 +192,13 @@ public class ExecuteUpdateStateTests
     /// Test there is no <see cref="ExecuteUpdateState"/> without UseExecuteUpdateExtensions.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"NoUseExecuteUpdateExtensions {DatabaseTypes.Sqlite}")]
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"NoUseExecuteUpdateExtensions {DatabaseTypes.SqlServer}")]
-    public async Task ServiceRegistration_NoUseExecuteUpdateExtensions_HasNoState(string databaseType)
+    public void ServiceRegistration_NoUseExecuteUpdateExtensions_HasNoState(string databaseType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType, createNew: false).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
 
         // ACT
         ExecuteUpdateState? state = context.GetInfrastructure().GetService<ExecuteUpdateState>();

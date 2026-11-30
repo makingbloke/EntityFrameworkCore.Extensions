@@ -347,7 +347,7 @@ public class ExecuteUpdateGetRowsTests
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>
-    /// The captured SQL is run again with SqlQueryRaw, which treats braces as placeholders, so they must be escaped. A string constant in a
+    /// The captured SQL is run again with FromSqlRaw, which treats braces as placeholders, so they must be escaped. A string constant in a
     /// lambda and a tag are written into the SQL as they are. Unescaped, "}{" and the tag throw a FormatException, and "{0}" is replaced with
     /// the name of the first parameter, so the wrong rows are updated.
     /// </remarks>
@@ -565,10 +565,10 @@ public class ExecuteUpdateGetRowsTests
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>EF Core can't read the updated rows of a hierarchy without a discriminator, so it must throw before anything is updated.</remarks>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"TPT {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"TPC {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"TPT {DatabaseTypes.SqlServer}")]
-    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"TPC {DatabaseTypes.SqlServer}")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT")]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPC")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPT")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPC")]
     public async Task ExecuteUpdateGetRowsAsync_TptOrTpcInheritance_ThrowsNotSupportedException(string databaseType, bool tablePerConcreteType)
     {
         // ARRANGE

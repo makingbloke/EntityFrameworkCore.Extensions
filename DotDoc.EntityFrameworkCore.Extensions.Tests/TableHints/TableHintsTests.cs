@@ -226,12 +226,11 @@ public class TableHintsTests
     /// <summary>
     /// Test WithTableHints leaves the query unchanged on SQLite (table hints are SQL Server only).
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
-    public async Task WithTableHints_Sqlite_LeavesQueryUnchanged()
+    public void WithTableHints_Sqlite_LeavesQueryUnchanged()
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         string expectedSql = context.TestTable1.ToQueryString();
 
@@ -937,7 +936,7 @@ public class TableHintsTests
     #region Index tests
 
     /// <summary>
-    /// Test SqlServerTableHint.Index with a Null or Empty IEnumerable IndexValues parameter.
+    /// Test SqlServerTableHints.Index with a Null or Empty IEnumerable IndexValues parameter.
     /// </summary>
     /// <param name="indexValues">The index values (names).</param>
     /// <param name="exceptionType">Type of exception raised.</param>
@@ -954,7 +953,7 @@ public class TableHintsTests
     }
 
     /// <summary>
-    /// Test SqlServerTableHint.Index with a Null IndexValues parameter value.
+    /// Test SqlServerTableHints.Index with a Null IndexValues parameter value.
     /// </summary>
     [TestMethod]
     public void Index_NullIndexValue_ThrowsArgumentException()
@@ -967,7 +966,7 @@ public class TableHintsTests
     }
 
     /// <summary>
-    /// Test SqlServerTableHint.Index generates the correct hint.
+    /// Test SqlServerTableHints.Index generates the correct hint.
     /// </summary>
     /// <param name="indexValues">The index values (names).</param>
     /// <param name="expectedHint">The expected hint.</param>
@@ -992,7 +991,7 @@ public class TableHintsTests
     #region ForceSeek tests
 
     /// <summary>
-    /// Test SqlServerTableHint.ForceSeek with a Null or Empty IndexValue parameter value.
+    /// Test SqlServerTableHints.ForceSeek with a Null or Empty IndexValue parameter value.
     /// </summary>
     /// <param name="indexValue">The index value (name).</param>
     /// <param name="exceptionType">Type of exception raised.</param>
@@ -1010,9 +1009,9 @@ public class TableHintsTests
     }
 
     /// <summary>
-    /// Test SqlServerTableHint.ForceSeek with a Null or Empty IEnumerable IndexColumnNames parameter.
+    /// Test SqlServerTableHints.ForceSeek with a Null or Empty IEnumerable IndexColumnNames parameter.
     /// </summary>
-    /// <param name="indexColumnNames">The index values (names).</param>
+    /// <param name="indexColumnNames">The index column names.</param>
     /// <param name="exceptionType">Type of exception raised.</param>
     [TestMethod]
     [DataRow(null!, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexColumnNames Null")]
@@ -1028,7 +1027,7 @@ public class TableHintsTests
     }
 
     /// <summary>
-    /// Test SqlServerTableHint.ForceSeek with a Null IndexColumnNames parameter value.
+    /// Test SqlServerTableHints.ForceSeek with a Null IndexColumnNames parameter value.
     /// </summary>
     [TestMethod]
     public void ForceSeek_NullIndexColumnName_ThrowsArgumentException()
@@ -1042,7 +1041,7 @@ public class TableHintsTests
     }
 
     /// <summary>
-    /// Test SqlServerTableHint.ForceSeek generates the correct hint.
+    /// Test SqlServerTableHints.ForceSeek generates the correct hint.
     /// </summary>
     /// <param name="indexValue">The index value (name).</param>
     /// <param name="indexColumnNames">The index column names.</param>
@@ -1067,7 +1066,7 @@ public class TableHintsTests
     #region SpatialWindowMaxCells tests
 
     /// <summary>
-    /// Test SqlServerTableHint.SpatialWindowMaxCells with an Int Value outside the allowed range.
+    /// Test SqlServerTableHints.SpatialWindowMaxCells with an Int Value outside the allowed range.
     /// </summary>
     /// <param name="value">Specifies the maximum number of cells to use for tessellating a geometry or geography object (1-8192).</param>
     [TestMethod]
@@ -1082,7 +1081,7 @@ public class TableHintsTests
     }
 
     /// <summary>
-    /// Test SqlServerTableHint.SpatialWindowMaxCells generates the correct hint.
+    /// Test SqlServerTableHints.SpatialWindowMaxCells generates the correct hint.
     /// </summary>
     /// <param name="value">Specifies the maximum number of cells to use for tessellating a geometry or geography object (1-8192).</param>
     /// <param name="expectedHint">The expected hint.</param>
@@ -1107,7 +1106,7 @@ public class TableHintsTests
     /// <summary>
     /// Return all valid Table Hints.
     /// </summary>
-    /// <returns><see cref="IEnumerable{SqlServerTableHint}"/>.</returns>
+    /// <returns><see cref="IEnumerable{SqlServerTableHints}"/>.</returns>
     private static IEnumerable<SqlServerTableHints> TableHintsSource()
     {
         yield return SqlServerTableHints.NoExpand;

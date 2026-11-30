@@ -408,7 +408,7 @@ CREATE VIRTUAL TABLE {Context.TestFreeTextStemmingTableName} USING FTS5 (
         await context.TestFreeText.AddAsync(freeText, cancellationToken).ConfigureAwait(false);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        // Wait for SQL Server (maximum 30 seconds) to update the full text catalog otherwise when we query the entry just written will not be found.
+        // Wait for SQL Server (maximum 30 seconds) to update the full text catalog, otherwise the entry just written won't be found when it's queried.
         // Obviously, we do not need to do this in a real scenario as the full text catalog will be updated in the background.
         const int maxRetries = 300;
         const int millisecondsDelay = 100;

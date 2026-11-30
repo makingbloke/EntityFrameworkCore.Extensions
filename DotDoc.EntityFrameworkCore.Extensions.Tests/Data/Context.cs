@@ -137,9 +137,10 @@ public class Context : DbContext
     /// <inheritdoc/>
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
-        // Some of the tests (such as SetStemmingTable_NullOrEmptyTableName_ThrowsArgumentException in FreeTextSearchFunctionTests)
-        // throw exceptions in OnModelCreating. By the default the model is cached so these do not get raised for
-        // the second test run onwards so turn caching off.
+        // By default EF Core caches the internal service provider, and with it the model and the compiled queries, for every context with
+        // the same options. The tests change the model (customModelCreationActions) and the options, so each context must build its own.
+        // This also means an exception thrown in OnModelCreating (e.g. by SetStemmingTable_NullOrEmptyTableName_ThrowsArgumentException in
+        // FreeTextSearchFunctionTests) is thrown every time, not only the first time.
         optionsBuilder.EnableServiceProviderCaching(false);
 
         switch (this.DatabaseType)
@@ -167,10 +168,10 @@ public class Context : DbContext
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Setup the model for the FreeText and FreeText_Stemming tables.
+        // Set up the model for the FreeText and FreeText_Stemming tables.
         modelBuilder.SharedTypeEntity<FreeText>(TestFreeTextTableName);
 
-        // In SQLite associate the stemming table with the non stemming table
+        // In SQLite associate the stemming table with the non-stemming table
         // and the Id column with the value of the ROWID column.
         if (this.DatabaseType == DatabaseTypes.Sqlite)
         {

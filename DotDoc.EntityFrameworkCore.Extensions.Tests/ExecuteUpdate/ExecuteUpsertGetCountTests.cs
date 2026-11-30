@@ -66,7 +66,7 @@ public class ExecuteUpsertGetCountTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetCountAsync with Null UpsertSettersBuilder setPropertyCalls parameter.
+    /// Test ExecuteUpsertGetCountAsync with Null UpdateSettersBuilder setPropertyCalls parameter.
     /// </summary>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
@@ -96,7 +96,7 @@ public class ExecuteUpsertGetCountTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetCountAsync update records with update parameters only.
+    /// Test ExecuteUpsertGetCountAsync updating records with update parameters only.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <param name="count">Number of records to upsert.</param>
@@ -149,7 +149,7 @@ public class ExecuteUpsertGetCountTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetCountAsync update records with update and insert parameters.
+    /// Test ExecuteUpsertGetCountAsync updating records with update and insert parameters.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <param name="count">Number of records to upsert.</param>
@@ -207,7 +207,7 @@ public class ExecuteUpsertGetCountTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetCountAsync insert record with update parameters only.
+    /// Test ExecuteUpsertGetCountAsync inserting a record with update parameters only.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -251,7 +251,7 @@ public class ExecuteUpsertGetCountTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetCountAsync insert record with update and insert parameters.
+    /// Test ExecuteUpsertGetCountAsync inserting a record with update and insert parameters.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -939,7 +939,7 @@ public class ExecuteUpsertGetCountTests
     }
 
     /// <summary>
-    /// Test ExecuteUpsertGetCountAsync insert record when the query has chained Where calls.
+    /// Test ExecuteUpsertGetCountAsync inserting a record when the query has chained Where calls.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
     /// <param name="whereCount">The number of chained Where calls.</param>

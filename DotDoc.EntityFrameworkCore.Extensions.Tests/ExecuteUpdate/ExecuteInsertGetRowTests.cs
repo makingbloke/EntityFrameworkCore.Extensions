@@ -376,7 +376,7 @@ public class ExecuteInsertGetRowTests
     /// <param name="databaseType">Database type.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>
-    /// The captured SQL is run again with SqlQueryRaw, which treats braces as placeholders, so they must be escaped. An insert can't have
+    /// The captured SQL is run again with FromSqlRaw, which treats braces as placeholders, so they must be escaped. An insert can't have
     /// a Where clause, so the braces are in a tag, which is written into the SQL as it is. Unescaped, the tag throws a FormatException.
     /// </remarks>
     [TestMethod]
@@ -422,7 +422,7 @@ public class ExecuteInsertGetRowTests
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>
     /// The inserted row must be read with the entity's mapping: <see cref="MappedEntity.Name"/> is in the <c>name_col</c> column and
-    /// <see cref="MappedEntity.Day"/> is stored as a string. The entity's query filter is turned off, because an insert can't have one.
+    /// <see cref="MappedEntity.Day"/> is stored as a string. The entity has a query filter, which the insert ignores.
     /// </remarks>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, DisplayName = $"RenamedColumnAndConverter {DatabaseTypes.Sqlite}")]
@@ -441,7 +441,6 @@ public class ExecuteInsertGetRowTests
 
         // ACT
         MappedEntity row = await context.Set<MappedEntity>()
-            .IgnoreQueryFilters()
             .ExecuteInsertGetRowAsync(
                 builder => builder
                     .SetProperty(e => e.Name, "Monday")
@@ -506,10 +505,10 @@ public class ExecuteInsertGetRowTests
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>EF Core can't read the inserted row of a hierarchy without a discriminator, so it must throw before anything is inserted.</remarks>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"TPT {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"TPC {DatabaseTypes.Sqlite}")]
-    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"TPT {DatabaseTypes.SqlServer}")]
-    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"TPC {DatabaseTypes.SqlServer}")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT")]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPC")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPT")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPC")]
     public async Task ExecuteInsertGetRowAsync_TptOrTpcInheritance_ThrowsNotSupportedException(string databaseType, bool tablePerConcreteType)
     {
         // ARRANGE

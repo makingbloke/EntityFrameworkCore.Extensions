@@ -10,6 +10,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using System.Diagnostics.CodeAnalysis;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.CaseInsensitivity;
 
@@ -111,30 +112,31 @@ public class CaseInsensitivityTests
     /// <summary>
     /// Test UseSqliteNoCaseReplacement when the connection is opened synchronously.
     /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     /// <remarks>
     /// The replacements are registered when the first command on the connection is created (the interceptor's CommandCreated), so this checks
     /// a context that only runs commands synchronously. The data is created with a different context, so the context being tested has never
-    /// run a command asynchronously.
+    /// run a command asynchronously (on SQLite, OpenDatabaseAsync with createNew: false runs no commands).
     /// </remarks>
     [TestMethod]
-    public void UseSqliteNoCaseReplacement_ConnectionOpenedSynchronously_RegistersReplacements()
+    [SuppressMessage("Major Code Smell", "S6966:Awaitable method should be used", Justification = "The query must run synchronously, as that's what is being tested.")]
+    public async Task UseSqliteNoCaseReplacement_ConnectionOpenedSynchronously_RegistersReplacements()
     {
         // ARRANGE
         string originalValue = "ááá";
         string searchValue = "ÁÁÁ";
 
-        using (Context createContext = DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).Result)
+        using (Context createContext = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false))
         {
-            createContext.Add(new TestTable1 { TestField = originalValue });
-            createContext.SaveChanges();
+            await DatabaseUtils.CreateTestTableEntriesAsync(createContext, originalValue, 1, this._testContext.CancellationToken).ConfigureAwait(false);
         }
 
-        using Context context = DatabaseUtils.OpenDatabaseAsync(
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             DatabaseTypes.Sqlite,
             createNew: false,
             customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement())
-            .Result;
+            .ConfigureAwait(false);
 
         // ACT
         List<TestTable1> results = context.TestTable1
@@ -149,7 +151,7 @@ public class CaseInsensitivityTests
     /// Test UseSqliteNoCaseReplacement sorts case insensitively, including non-ASCII characters.
     /// </summary>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    /// <remarks>The built in SQLite NOCASE collation only handles ASCII characters, so it would sort "Éclair" after "Zebra".</remarks>
+    /// <remarks>The built-in SQLite NOCASE collation only handles ASCII characters, so it would sort "Éclair" after "Zebra".</remarks>
     [TestMethod]
     public async Task UseSqliteNoCaseReplacement_OrderBy_SortsIgnoringCase()
     {
@@ -178,7 +180,8 @@ public class CaseInsensitivityTests
     }
 
     /// <summary>
-    /// Test a unique index on a NOCASE column treats ß as ss, as SQL Server's collation does.
+    /// Test a unique index on a NOCASE column treats values SQL Server's collation sees as equal as duplicates: an expansion (such as ß
+    /// and ss) and a value with trailing spaces.
     /// </summary>
     /// <param name="firstValue">The value inserted first.</param>
     /// <param name="secondValue">The value inserted second, which the index treats as a duplicate.</param>
@@ -187,7 +190,8 @@ public class CaseInsensitivityTests
     [DataRow("straße", "STRASSE", DisplayName = "UniqueIndex ß and SS")]
     [DataRow("Æble", "aeble", DisplayName = "UniqueIndex Æ and ae")]
     [DataRow("œuvre", "OEUVRE", DisplayName = "UniqueIndex œ and OE")]
-    public async Task UseSqliteNoCaseReplacement_UniqueIndex_RejectsExpandedDuplicate(string firstValue, string secondValue)
+    [DataRow("abc", "ABC ", DisplayName = "UniqueIndex trailing spaces")]
+    public async Task UseSqliteNoCaseReplacement_UniqueIndex_RejectsEquivalentDuplicate(string firstValue, string secondValue)
     {
         // ARRANGE
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
@@ -272,7 +276,7 @@ public class CaseInsensitivityTests
         // ARRANGE
         string dataSource = inMemory ? ":memory:" : Path.Combine(this._testContext.TestTempDirectory!, "OpenConnection.db");
 
-        using SqliteConnection connection = new($"Data Source={dataSource}");
+        using SqliteConnection connection = new(DatabaseUtils.GetSqliteConnectionString(dataSource));
         await connection.OpenAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         DbContextOptionsBuilder optionsBuilder = new DbContextOptionsBuilder().UseSqlite(connection);
@@ -292,7 +296,7 @@ public class CaseInsensitivityTests
     public async Task UseSqliteNoCaseReplacement_OpenConnectionFromSetDbConnection_RegistersReplacements()
     {
         // ARRANGE
-        using SqliteConnection connection = new("Data Source=:memory:");
+        using SqliteConnection connection = new(DatabaseUtils.GetSqliteConnectionString(":memory:"));
         await connection.OpenAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         using Context context = new(
@@ -352,7 +356,7 @@ public class CaseInsensitivityTests
     public async Task UseSqliteNoCaseReplacement_WrappedConnection_ThrowsInvalidOperationException()
     {
         // ARRANGE
-        using WrappedSqliteConnection connection = new("Data Source=:memory:");
+        using WrappedSqliteConnection connection = new(DatabaseUtils.GetSqliteConnectionString(":memory:"));
 
         DbContextOptionsBuilder optionsBuilder = new DbContextOptionsBuilder().UseSqlite(connection);
         optionsBuilder.UseSqliteNoCaseReplacement();

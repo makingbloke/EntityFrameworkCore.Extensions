@@ -271,6 +271,9 @@ public class ExecuteInsertRawSqlTests
         // ARRANGE
         using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
 
+        // Open the connection first, so both inserts run on the same connection without relying on connection pooling to reuse it.
+        await context.Database.OpenConnectionAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
         string value = "Existing";
         long existingId = await context.Database.ExecuteInsertAsync<long>("INSERT INTO TestTable1 (TestField) VALUES ({0})", this._testContext.CancellationToken, value).ConfigureAwait(false);
         int rowCount = await context.TestTable1.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
