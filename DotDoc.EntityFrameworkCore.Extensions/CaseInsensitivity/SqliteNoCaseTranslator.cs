@@ -154,6 +154,20 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     }
 
     /// <summary>
+    /// Infers the type mapping for the strings of a method from its operands, leaving out the characters.
+    /// </summary>
+    /// <param name="expressions">The method's operands: the string it's called on, and its arguments.</param>
+    /// <returns>The type mapping of the first string operand that has one (usually a column), or <see langword="null"/> if none has one.</returns>
+    private static RelationalTypeMapping? InferStringTypeMapping(params SqlExpression[] expressions)
+    {
+        // A char's type mapping describes a single character, so given to a string (e.g. "ABC" in "ABC".Contains(e.Grade), when the char
+        // column is the only operand with a mapping), EF Core couldn't write the string as a literal ("String must be exactly one character
+        // long"). The chars get their own default mapping (see ApplyArgumentTypeMapping).
+        List<SqlExpression> strings = [.. expressions.Where(expression => expression.Type != typeof(char))];
+        return ExpressionExtensions.InferTypeMapping(strings);
+    }
+
+    /// <summary>
     /// Determines whether a collation is NOCASE.
     /// </summary>
     /// <param name="collation">The collation, or <see langword="null"/> if it isn't known.</param>
@@ -217,18 +231,18 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// </remarks>
     private SqlExpression TranslateIndexOfWithStartIndex(SqlExpression instance, SqlExpression search, SqlExpression startIndex)
     {
-        RelationalTypeMapping? typeMapping = ExpressionExtensions.InferTypeMapping(instance, search);
+        SqlExpression typedInstance = this.ApplyStringTypeMapping(instance, InferStringTypeMapping(instance, search));
 
         SqlExpression substring = this._sqlExpressionFactory.Function(
             SqliteUnicodeFunctionNames.SubstrFunction,
             [
-                this._sqlExpressionFactory.ApplyTypeMapping(instance, typeMapping),
+                typedInstance,
                 this._sqlExpressionFactory.Add(startIndex, this._sqlExpressionFactory.Constant(1)),
             ],
             nullable: true,
             argumentsPropagateNullability: [true, true],
             typeof(string),
-            typeMapping);
+            typedInstance.TypeMapping);
 
         return this._sqlExpressionFactory.Add(
             this._sqlExpressionFactory.Subtract(this.NoCaseInstr(substring, search), this._sqlExpressionFactory.Constant(1)),
@@ -278,19 +292,20 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// </remarks>
     private SqlExpression TranslateReplace(SqlExpression instance, SqlExpression oldValue, SqlExpression newValue)
     {
-        RelationalTypeMapping? typeMapping = ExpressionExtensions.InferTypeMapping(instance, oldValue, newValue);
+        RelationalTypeMapping? typeMapping = InferStringTypeMapping(instance, oldValue, newValue);
+        SqlExpression typedInstance = this.ApplyStringTypeMapping(instance, typeMapping);
 
         return this._sqlExpressionFactory.Function(
             SqliteUnicodeFunctionNames.NoCaseReplaceFunction,
             [
-                this._sqlExpressionFactory.ApplyTypeMapping(instance, typeMapping),
+                typedInstance,
                 this.ApplyArgumentTypeMapping(oldValue, typeMapping),
                 this.ApplyArgumentTypeMapping(newValue, typeMapping),
             ],
             nullable: true,
             argumentsPropagateNullability: [true, true, true],
             typeof(string),
-            typeMapping);
+            typedInstance.TypeMapping);
     }
 
     /// <summary>
@@ -360,11 +375,11 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// <returns>The call.</returns>
     private SqlExpression NoCaseInstr(SqlExpression instance, SqlExpression search)
     {
-        RelationalTypeMapping? typeMapping = ExpressionExtensions.InferTypeMapping(instance, search);
+        RelationalTypeMapping? typeMapping = InferStringTypeMapping(instance, search);
 
         return this._sqlExpressionFactory.Function(
             SqliteUnicodeFunctionNames.NoCaseInstrFunction,
-            [this._sqlExpressionFactory.ApplyTypeMapping(instance, typeMapping), this.ApplyArgumentTypeMapping(search, typeMapping)],
+            [this.ApplyStringTypeMapping(instance, typeMapping), this.ApplyArgumentTypeMapping(search, typeMapping)],
             nullable: true,
             argumentsPropagateNullability: [true, true],
             typeof(int));
@@ -379,11 +394,11 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// <returns>The call.</returns>
     private SqlExpression BoolFunction(string functionName, SqlExpression instance, SqlExpression argument)
     {
-        RelationalTypeMapping? typeMapping = ExpressionExtensions.InferTypeMapping(instance, argument);
+        RelationalTypeMapping? typeMapping = InferStringTypeMapping(instance, argument);
 
         SqlExpression function = this._sqlExpressionFactory.Function(
             functionName,
-            [this._sqlExpressionFactory.ApplyTypeMapping(instance, typeMapping), this.ApplyArgumentTypeMapping(argument, typeMapping)],
+            [this.ApplyStringTypeMapping(instance, typeMapping), this.ApplyArgumentTypeMapping(argument, typeMapping)],
             nullable: true,
             argumentsPropagateNullability: [true, true],
             typeof(bool));
@@ -401,7 +416,21 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     {
         return argument.Type == typeof(char)
             ? this._sqlExpressionFactory.ApplyDefaultTypeMapping(argument)
-            : this._sqlExpressionFactory.ApplyTypeMapping(argument, typeMapping);
+            : this.ApplyStringTypeMapping(argument, typeMapping);
+    }
+
+    /// <summary>
+    /// Applies a string type mapping to a string, or the default string type mapping if there's none to apply.
+    /// </summary>
+    /// <param name="expression">The string.</param>
+    /// <param name="typeMapping">The string type mapping, or <see langword="null"/> if none could be inferred (see <see cref="InferStringTypeMapping"/>).</param>
+    /// <returns>The string with a type mapping.</returns>
+    private SqlExpression ApplyStringTypeMapping(SqlExpression expression, RelationalTypeMapping? typeMapping)
+    {
+        // A constant or parameter has no type mapping of its own, and EF Core can't write one in SQL without one.
+        return typeMapping is null
+            ? this._sqlExpressionFactory.ApplyDefaultTypeMapping(expression)
+            : this._sqlExpressionFactory.ApplyTypeMapping(expression, typeMapping);
     }
 
     /// <summary>

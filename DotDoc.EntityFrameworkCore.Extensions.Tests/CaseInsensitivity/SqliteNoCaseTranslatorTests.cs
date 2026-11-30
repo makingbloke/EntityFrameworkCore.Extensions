@@ -957,6 +957,56 @@ public class SqliteNoCaseTranslatorTests
         Assert.AreEqual(0, count, "Invalid count");
     }
 
+    /// <summary>
+    /// Test a string constant or parameter searched for a NOCASE char column uses the nocase_* functions, and ignores case.
+    /// </summary>
+    /// <param name="method">
+    /// The method, called on "ABC" with Grade: Contains, IndexOf, IndexOfStart (IndexOf(Grade, 1)), IndexOfStartParameter (the same on a
+    /// parameter), StartsWith, EndsWith or Replace (Replace(Grade, 'x')).
+    /// </param>
+    /// <param name="grade">The value of Grade, a lower case letter.</param>
+    /// <param name="expected">The expected result.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The char column is the only operand with a type mapping. Its mapping describes a single character, so it must not be given to the
+    /// string, which EF Core then can't write as a literal or parameter ("String must be exactly one character long").
+    /// </remarks>
+    [TestMethod]
+    [DataRow("Contains", 'b', "True", DisplayName = "StringSearchedForCharColumn Contains")]
+    [DataRow("IndexOf", 'b', "1", DisplayName = "StringSearchedForCharColumn IndexOf")]
+    [DataRow("IndexOfStart", 'b', "1", DisplayName = "StringSearchedForCharColumn IndexOf with a start index")]
+    [DataRow("IndexOfStartParameter", 'b', "1", DisplayName = "StringSearchedForCharColumn IndexOf with a start index, on a parameter")]
+    [DataRow("StartsWith", 'a', "True", DisplayName = "StringSearchedForCharColumn StartsWith")]
+    [DataRow("EndsWith", 'c', "True", DisplayName = "StringSearchedForCharColumn EndsWith")]
+    [DataRow("Replace", 'b', "AxC", DisplayName = "StringSearchedForCharColumn Replace")]
+    public async Task Translate_StringSearchedForCharColumn_UsesNoCaseFunctions(string method, char grade, string expected)
+    {
+        // ARRANGE
+        using Context context = await this.OpenCharDatabaseAsync(grade).ConfigureAwait(false);
+        IQueryable<CharText> table = context.Set<CharText>();
+        string parameter = "ABC";
+
+        IQueryable<object> query = method switch
+        {
+            "Contains" => table.Select(e => (object)"ABC".Contains(e.Grade)),
+            "IndexOf" => table.Select(e => (object)"ABC".IndexOf(e.Grade)),
+            "IndexOfStart" => table.Select(e => (object)"ABC".IndexOf(e.Grade, 1)),
+            "IndexOfStartParameter" => table.Select(e => (object)parameter.IndexOf(e.Grade, 1)),
+            "StartsWith" => table.Select(e => (object)"ABC".StartsWith(e.Grade)),
+            "EndsWith" => table.Select(e => (object)"ABC".EndsWith(e.Grade)),
+            "Replace" => table.Select(e => (object)"ABC".Replace(e.Grade, 'x')),
+            _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown method"),
+        };
+
+        // ACT
+        string sql = query.ToQueryString();
+        object result = await query.SingleAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ASSERT
+        Assert.Contains(SqliteUnicodeFunctionNames.NoCasePrefix, sql, "nocase_* function not used");
+        Assert.AreEqual(expected, Convert.ToString(result, CultureInfo.InvariantCulture), "Invalid result");
+    }
+
     #endregion Translate tests
 
     #region private methods
@@ -1238,6 +1288,31 @@ public class SqliteNoCaseTranslatorTests
             .ConfigureAwait(false);
 
         context.Add(new CollationOwner { Part = new CollationPart { Text = "Part ÉCOLE", SubPart = new CollationSubPart { Text = "SubPart ÉCOLE" } } });
+        await context.SaveChangesAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        return context;
+    }
+
+    /// <summary>
+    /// Opens a new SQLite test database with the NOCASE replacement, and a <see cref="CharText"/> whose <see cref="CharText.Grade"/> (a char) is NOCASE.
+    /// </summary>
+    /// <param name="grade">The value of Grade.</param>
+    /// <returns>The database context.</returns>
+    private async Task<Context> OpenCharDatabaseAsync(char grade)
+    {
+        Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            DatabaseTypes.Sqlite,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseSqliteNoCaseReplacement(),
+            customModelCreationActions: modelBuilder =>
+            {
+                // Before UseCaseInsensitiveCollation, which only sets the collation on the entity types already in the model.
+                modelBuilder.Entity<CharText>();
+                modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.Sqlite);
+            })
+            .ConfigureAwait(false);
+
+        context.Add(new CharText { Grade = grade });
         await context.SaveChangesAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         return context;

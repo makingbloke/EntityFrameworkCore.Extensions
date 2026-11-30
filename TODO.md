@@ -15,12 +15,6 @@ Checked and found fine, so these don't need looking at again:
 * **Other utilities:** `ExecuteScalarAsync`, `CreateGuid`, `GetDbContext`, `IsUniqueConstraintException`, `DoesDatabaseExistAsync`, `GetDelimitedIdentifier`, translator plugin registration, `DatabaseType`, and the FreeText / Match translators.
 * **NOCASE replacement:** the `SqliteUnicodeMethods` functions (LIKE, instr, replace, trim, surrogate pairs, NULLs, the length limit), `GetMethodCollation`, the registration interceptor, the globalization-invariant check, and `UseCaseInsensitiveCollation`.
 
-#### Bugs
-
-52. **`"ABC".IndexOf(e.Grade, 1)` on a NOCASE char column throws a `FormatException`** (low, reproduced).
-    * **Why:** `TranslateIndexOfWithStartIndex` (`SqliteNoCaseTranslator.cs:218-236`) infers the char column's type mapping for the string constant in `substr` ("String must be exactly one character long"). EF Core's own translation runs. It matters now that `UseCaseInsensitiveCollation` puts NOCASE on char properties.
-    * **Fix:** leave a char argument out when inferring the type mapping (`InferTypeMapping(instance, search.Type == typeof(char) ? null : search)`), as `ApplyArgumentTypeMapping` already does; the same is safe in `NoCaseInstr`, `BoolFunction` and `TranslateReplace`.
-
 #### Documentation
 
 56. **CLAUDE.md is out of date in three places** (medium, read).
@@ -66,7 +60,7 @@ Checked and found fine, so these don't need looking at again:
     * `UniqueConstraintExtensions.cs:36`: "is a unique constraint violation else, false" → "is, or contains, a unique constraint violation; otherwise, false".
     * `GetDbContextExtensions.cs:58`: `cref="IQueryable{TSource}"` → `cref="IQueryable"` (the parameter isn't generic); `PagedQueryResult.cs:17`: `PagedQueryResult{Source}` → `{TSource}`.
     * `SqliteFreeTextSearchTranslator.cs:48`: "...has no stemming table set." → "...has no stemming table set, or more than one."
-    * `SqlServerFreeTextSearchTranslator.cs:15` and its plugin (line 10): "SqlServer" → "SQL Server"; `SqliteNoCaseTranslator.cs:415`: "Linq" → "LINQ".
+    * `SqlServerFreeTextSearchTranslator.cs:15` and its plugin (line 10): "SqlServer" → "SQL Server"; `SqliteNoCaseTranslator.cs:444`: "Linq" → "LINQ".
 
 #### Tests
 
@@ -96,7 +90,7 @@ Checked and found fine, so these don't need looking at again:
     * `TableHintsTests.cs`: "SqlServerTableHint" → "SqlServerTableHints" at 940, 957, 970, 995, 1013, 1031, 1045, 1070, 1085 and the `<returns>` cref at 1110; line 1015 "The index values (names)." → "The index column names."
     * `ExecuteUpsertGetCountTests.cs:68`, `ExecuteUpsertGetRowsTests.cs:69`: "UpsertSettersBuilder" → "UpdateSettersBuilder".
     * The upsert test summaries ("Test ExecuteUpsertGet...Async update records with..." / "insert record with...", `ExecuteUpsertGetCountTests.cs:98, 151, 209, 253, 941`, `ExecuteUpsertGetRowsTests.cs:99, 149, 204, 241, 333, 376, 1073`) don't read as sentences: "...Async updating records with..." / "...Async inserting a record with...".
-    * `SqliteNoCaseTranslatorTests.cs`: lines 1185-1186 and 1204-1205 say the names are upper case, but only their last word is ("Parent ÉCOLE"); the `expected` param at 57, 132 and 407 leaves out the projected methods (", otherwise the method's result").
+    * `SqliteNoCaseTranslatorTests.cs`: lines 1235-1236 and 1254-1255 say the names are upper case, but only their last word is ("Parent ÉCOLE"); the `expected` param at 57, 132 and 407 leaves out the projected methods (", otherwise the method's result").
     * `Model\FreeTextSearch\UnsharedFreeText.cs:12`: the summary starts "Free Text Entity"; every other model class gives its own name.
     * `Data\DatabaseUtils.cs:411`: "...to update the full text catalog otherwise when we query the entry just written will not be found." → "...to update the full text catalog, otherwise the entry just written won't be found when it's queried."
     * `CaseInsensitivityTests.cs:152`: "built in" → "built-in"; `FreeTextSearchFunctionTests.cs:192`: "non existent" → "non-existent"; `UnsupportedDatabaseTypeExceptionTests.cs:33`: "(string ParamName, Exception InnerException)" → "(string paramName, Exception innerException)".
