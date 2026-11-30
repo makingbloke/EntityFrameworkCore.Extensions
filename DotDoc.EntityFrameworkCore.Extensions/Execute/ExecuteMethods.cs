@@ -93,8 +93,11 @@ internal static class ExecuteMethods
             throw new UnsupportedDatabaseTypeException(nameof(database));
         }
 
+        // Read the parameters once, so the count and page queries (and any retry of them) use the same values.
+        object?[] parameterValues = [.. parameters];
+
         // Setup a list to hold the page query parameters and add two values for the limit and offset.
-        List<object?> pageParameters = [.. parameters, 0, 0];
+        List<object?> pageParameters = [.. parameterValues, 0, 0];
 
         int limitParamPos = pageParameters.Count - 2;
         int offsetParamPos = pageParameters.Count - 1;
@@ -113,7 +116,7 @@ internal static class ExecuteMethods
 
         do
         {
-            recordCount = await ExecuteScalarAsync<long>(database, countSql, parameters, cancellationToken).ConfigureAwait(false);
+            recordCount = await ExecuteScalarAsync<long>(database, countSql, parameterValues, cancellationToken).ConfigureAwait(false);
 
             // Round up without adding to recordCount first, which overflows when pageSize is close to long.MaxValue. As page is then at most
             // pageCount - 1, the offset (page * pageSize) is less than recordCount, so it can't overflow either.

@@ -14,9 +14,6 @@ Checked and found fine, so these don't need looking at again:
 
 #### Bugs
 
-72. **`ExecutePagedQueryAsync` reads its parameters more than once** (low, read).
-    * **Why:** `ExecuteMethods.ExecutePagedQueryAsync` copies `parameters` into `pageParameters` (`ExecuteMethods.cs:97`) and passes the original sequence to `ExecuteScalarAsync` for the count query on every attempt of its loop (line 116), which reads it again. A sequence that is evaluated each time it is read (such as a LINQ query) is evaluated two or more times, so the count and page queries can get different values. 7.0.0.0 fixed the same problem in `WithTableHints`, `Index` and `ForceSeek` (ChangeLog line 68).
-    * **Fix:** read them once at the start (`object?[] parameterValues = [.. parameters];`) and use that for both queries.
 73. **Small code tidy-ups** (nit, read).
     * `ExecuteUpdateExtensions.cs:27`: `public static partial class ExecuteUpdateExtensions` has no other part.
     * `FreeTextSearchDbFunctionsExtensions.cs:147`: `[CallerMemberName]string` has no space; `MatchDbFunctionsExtensions.cs:54` has `[CallerMemberName] string`.
