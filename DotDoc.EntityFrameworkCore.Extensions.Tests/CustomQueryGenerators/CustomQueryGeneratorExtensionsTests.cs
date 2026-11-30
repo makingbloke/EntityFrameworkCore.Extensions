@@ -19,8 +19,8 @@ namespace DotDoc.EntityFrameworkCore.Extensions.Tests.CustomQueryGenerators;
 /// </summary>
 /// <remarks>
 /// Only the model is built (no database connection is opened), so these tests need no database.
-/// The database specific RETURNING / OUTPUT clause checks that use it are private to the query generators, and are tested
-/// through the ExecuteUpdate get rows methods.
+/// The class's other methods (GetDiscriminatorSetter, IsDiscriminatorFilter, ThrowIfInsertValueReadsColumn and ThrowIfReturningClauseNotUsed),
+/// which the query generators and the upserts use, are tested through the ExecuteUpdate insert, upsert and get rows methods.
 /// </remarks>
 [TestClass]
 public class CustomQueryGeneratorExtensionsTests

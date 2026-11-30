@@ -122,7 +122,7 @@
 
 ### Version 6.0.0.15 - 08th September 2026
 
-* Corrected error the `NonRelationalDatabaseCheck` in UtilityExtensions was exposed as public when, it should have been private.
+* Corrected an error where `NonRelationalDatabaseCheck` in UtilityExtensions was public when it should have been private.
 
 ### Version 6.0.0.14 - 08th September 2026
 
@@ -169,7 +169,7 @@
 
 ### Version 6.0.0.6 - 30th October 2025
 
-* Replaced FromSqlRaw with SqlQueryRaw (undoing change introduced in 6.0.0,4) as FromSqlRaw could not support shared entities without extra logic.
+* Replaced FromSqlRaw with SqlQueryRaw (undoing change introduced in 6.0.0.4) as FromSqlRaw could not support shared entities without extra logic.
 
 ### Version 6.0.0.5 - 29th October 2025
 
@@ -206,7 +206,7 @@
 * **Breaking Change** Removed `Task<long> ExecuteInsertAsync`.
 * **Breaking Change** Removed `Task<PageResultTable> ExecutePagedQueryAsync` and renamed `PageResultEntity` to `PagedQueryResult`.
 * **Breaking Change** Removed `Task<DataTable> ExecuteQueryAsync`.
-* Refactored and simplifed the code used in the `Match` and `FreeTextSearch` methods.
+* Refactored and simplified the code used in the `Match` and `FreeTextSearch` methods.
 * **Breaking Change** For consistency, renamed `UseFreeTextExtensions` to `UseFreeTextSearchExtensions`.
 * Renamed the `<TEntity>` generic parameter to `<TSource>` for consistency with EF Core.
 * Renamed the `IQueryable<TEntity> query` parameter in extension methods to `source` for consistency with EF Core.
@@ -266,7 +266,7 @@
 * General source code tidying including standardising regions.
 * Replaced Lambda methods with block methods for consistency and ease of adding guard clauses later. 
 * **Breaking Change** Replaced `params object[]` parameter in methods with `params IEnumerable<object>`. Removed the existing query methods that took `IQueryable<object>` as the parameters collection as they are now redundant.
-* Added new `ExecuteInsert` methods that take a generic parameter and return a key of this type (Kept the existing methods that return a `long` for convienience).
+* Added new `ExecuteInsert` methods that take a generic parameter and return a key of this type (Kept the existing methods that return a `long` for convenience).
 * **Breaking Change** Renamed `ExecuteUpdate` to `ExecuteUpdateGetCount` and added new `ExecuteUpdateGetRows` methods which return the rows updated instead of a count.
 * Switched from using a .ruleset file for source analysis to .editorconfig.
 * Added new `ExecuteQuery` methods that take a generic entity parameter and return a list of the entities.
@@ -311,7 +311,7 @@
 * Refactored and tidied up existing test code to make it more consistent.
 * Upgraded Entity Framework Core to version 7.0.5 and SonarAnalyzer packages.
 
-### Version 2.0.0.4 - 18th March 2023
+### Version 2.0.0.5 - 18th March 2023
 
 * Upgraded Entity Framework Core to version 7.0.4, SonarAnalyzer and MSTest Nuget packages.
 
@@ -357,7 +357,7 @@
 
 ### Version 1.0.3.0 - 29th May 2022
 
-* Added extension methods to check the existance of a specified database or table.
+* Added extension methods to check the existence of a specified database or table.
 * Refactored the private query methods held in QueryExtensions into a new class called QueryMethods and made them internal so they can be called from other extension classes in the project.
 
 ### Version 1.0.2.6 - 24th May 2022

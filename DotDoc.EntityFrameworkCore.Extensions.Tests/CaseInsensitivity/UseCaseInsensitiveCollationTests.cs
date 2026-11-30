@@ -91,7 +91,7 @@ public class UseCaseInsensitiveCollationTests
     [DataRow(null, DisplayName = "UnsupportedDatabaseType Null")]
     [DataRow("", DisplayName = "UnsupportedDatabaseType Empty")]
     [DataRow("Invalid", DisplayName = "UnsupportedDatabaseType Invalid")]
-    public void UseCaseInsensitiveCollation_UnsupportedDatabaseType_ThrowsUnsupportedDatabaseTypeException(string databaseType)
+    public void UseCaseInsensitiveCollation_UnsupportedDatabaseType_ThrowsUnsupportedDatabaseTypeException(string? databaseType)
     {
         // ARRANGE
         using Context context = new(
@@ -113,7 +113,7 @@ public class UseCaseInsensitiveCollationTests
     [DataRow(DatabaseTypes.SqlServer, DisplayName = $"DifferentCase {DatabaseTypes.SqlServer}")]
     public async Task UseCaseInsensitiveCollation_DifferentCase_Matches(string databaseType)
     {
-        // ARRANGE / ACT
+        // ARRANGE
         using Context context = await DatabaseUtils.OpenDatabaseAsync(
             this._testContext,
             databaseType,
@@ -125,12 +125,13 @@ public class UseCaseInsensitiveCollationTests
 
         await DatabaseUtils.CreateTestTableEntriesAsync(context, originalValue, 1, this._testContext.CancellationToken).ConfigureAwait(false);
 
-        // ASSERT
+        // ACT
         List<TestTable1> results = await context.TestTable1
             .Where(e => e.TestField == searchValue)
             .ToListAsync(this._testContext.CancellationToken)
             .ConfigureAwait(false);
 
+        // ASSERT
         Assert.HasCount(1, results, "Invalid count");
     }
 
@@ -444,7 +445,7 @@ public class UseCaseInsensitiveCollationTests
     /// </summary>
     /// <param name="propertyName">The name of the <see cref="ConvertedText"/> property.</param>
     /// <param name="expectedCollation">The collation expected on the property, or <see langword="null"/> for none.</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Only the model is built, so no database is needed.</remarks>
     [TestMethod]
     [DataRow(nameof(ConvertedText.Code), SqliteUnicodeFunctionNames.NoCaseCollation, DisplayName = "SqliteNonStringProperty Value converter to string")]
     [DataRow(nameof(ConvertedText.Grade), SqliteUnicodeFunctionNames.NoCaseCollation, DisplayName = "SqliteNonStringProperty Char")]
@@ -453,19 +454,18 @@ public class UseCaseInsensitiveCollationTests
     [DataRow(nameof(ConvertedText.GradeNumber), null, DisplayName = "SqliteNonStringProperty Char stored as number")]
     [DataRow(nameof(ConvertedText.DayNumber), null, DisplayName = "SqliteNonStringProperty Enum stored as number")]
     [DataRow(nameof(ConvertedText.Id), null, DisplayName = "SqliteNonStringProperty Number")]
-    public async Task UseCaseInsensitiveCollation_SqliteNonStringProperty_SetsNoCaseOnlyOnText(string propertyName, string? expectedCollation)
+    public void UseCaseInsensitiveCollation_SqliteNonStringProperty_SetsNoCaseOnlyOnText(string propertyName, string? expectedCollation)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(
-            this._testContext,
+        using Context context = new(
             DatabaseTypes.Sqlite,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite),
             customModelCreationActions: modelBuilder =>
             {
                 // Before UseCaseInsensitiveCollation, which only sets the collation on the entity types already in the model.
                 AddConvertedText(modelBuilder, LambdaConversion);
                 modelBuilder.UseCaseInsensitiveCollation(DatabaseTypes.Sqlite);
-            })
-            .ConfigureAwait(false);
+            });
 
         // ACT
         string? collation = context.GetService<IDesignTimeModel>().Model

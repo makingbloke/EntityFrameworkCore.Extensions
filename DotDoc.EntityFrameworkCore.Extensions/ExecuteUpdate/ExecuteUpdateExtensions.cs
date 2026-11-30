@@ -24,7 +24,7 @@ namespace DotDoc.EntityFrameworkCore.Extensions.ExecuteUpdate;
 /// <summary>
 /// Execute Update Extensions.
 /// </summary>
-public static partial class ExecuteUpdateExtensions
+public static class ExecuteUpdateExtensions
 {
     #region private fields
 

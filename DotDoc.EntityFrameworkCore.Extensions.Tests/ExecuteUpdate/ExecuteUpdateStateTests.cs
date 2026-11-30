@@ -49,7 +49,7 @@ public class ExecuteUpdateStateTests
     [TestMethod]
     public void Constructor_Default_HoldsNoCall()
     {
-        // ACT
+        // ARRANGE / ACT
         ExecuteUpdateState state = new();
 
         // ASSERT

@@ -2,9 +2,9 @@
 // This file is licensed to you under the MIT license.
 // See the License.txt file in the solution root for more information.
 
-using DotDoc.EntityFrameworkCore.Extensions.CustomQueryGenerators;
 using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
 using DotDoc.EntityFrameworkCore.Extensions.ExecuteUpdate;
+using DotDoc.EntityFrameworkCore.Extensions.Tests.CustomQueryGenerators;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using Microsoft.EntityFrameworkCore;
@@ -464,7 +464,7 @@ public class ExecuteUpdateQueryCacheTests
 
         foreach (string command in commands)
         {
-            Assert.AreEqual(QueryType.Unknown, GetCustomTags(command).QueryType, "ExecuteUpdate tag included in SQL");
+            Assert.AreEqual(QueryType.Unknown, CustomTagsTestUtils.GetCustomTags(command).QueryType, "ExecuteUpdate tag included in SQL");
         }
 
         // Each call runs one command through EF (captured and suppressed for the get rows variants), and the get rows variants
@@ -526,23 +526,6 @@ public class ExecuteUpdateQueryCacheTests
     #endregion tag tests
 
     #region private methods
-
-    /// <summary>
-    /// Read the custom tags from the comment lines of some SQL, in the same way the custom query generators read a query's tags.
-    /// </summary>
-    /// <param name="sql">The SQL (or a logged command containing it).</param>
-    /// <returns>The custom values found in the SQL's comment lines.</returns>
-    private static CustomTags GetCustomTags(string sql)
-    {
-        HashSet<string> comments = sql
-            .Split('\n')
-            .Select(line => line.Trim())
-            .Where(line => line.StartsWith("-- ", StringComparison.Ordinal))
-            .Select(line => line[3..])
-            .ToHashSet();
-
-        return CustomTagExtensions.GetCustomTags(comments);
-    }
 
     /// <summary>
     /// Build a query for one row. Every call builds the same query shape, with the Id passed as a parameter.

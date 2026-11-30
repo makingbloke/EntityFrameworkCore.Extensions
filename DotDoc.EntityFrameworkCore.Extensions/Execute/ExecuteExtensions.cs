@@ -145,6 +145,8 @@ public static class ExecuteExtensions
     /// On SQL Server, if the select list (the first one, for a set operation) contains <c>*</c> or <c>table.*</c>, every other column must have a
     /// name (e.g. <c>COUNT(*) OVER () AS Total</c>), as the rows are counted by selecting from the query, and SQL Server needs every column it
     /// selects from to have a name.
+    /// Also on SQL Server, at most one column can be left without a name, as SQL Server gives every unnamed column the same empty name, and EF Core
+    /// can't read a result with two columns of the same name.
     /// </remarks>
     public static async Task<PagedQueryResult<TSource>> ExecutePagedQueryAsync<TSource>(this DatabaseFacade database, FormattableString sql, long page, long pageSize, CancellationToken cancellationToken = default)
         where TSource : class
@@ -178,6 +180,8 @@ public static class ExecuteExtensions
     /// On SQL Server, if the select list (the first one, for a set operation) contains <c>*</c> or <c>table.*</c>, every other column must have a
     /// name (e.g. <c>COUNT(*) OVER () AS Total</c>), as the rows are counted by selecting from the query, and SQL Server needs every column it
     /// selects from to have a name.
+    /// Also on SQL Server, at most one column can be left without a name, as SQL Server gives every unnamed column the same empty name, and EF Core
+    /// can't read a result with two columns of the same name.
     /// </remarks>
     public static async Task<PagedQueryResult<TSource>> ExecutePagedQueryAsync<TSource>(this DatabaseFacade database, string sql, long page, long pageSize, CancellationToken cancellationToken = default, params IEnumerable<object?> parameters)
         where TSource : class

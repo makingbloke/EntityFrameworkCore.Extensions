@@ -206,8 +206,8 @@ public class TableHintsTests
         Assert.Contains(tableHintClause, sqlWithNull, "Table hint missing from SQL (null parameter).");
         Assert.Contains(tableHintClause, sqlWithValue, "Table hint missing from SQL (non-null parameter).");
 
-        Assert.IsEmpty(GetCustomTags(sqlWithNull).TableHints, "Table hints tag included in SQL (null parameter).");
-        Assert.IsEmpty(GetCustomTags(sqlWithValue).TableHints, "Table hints tag included in SQL (non-null parameter).");
+        Assert.IsEmpty(CustomTagsTestUtils.GetCustomTags(sqlWithNull).TableHints, "Table hints tag included in SQL (null parameter).");
+        Assert.IsEmpty(CustomTagsTestUtils.GetCustomTags(sqlWithValue).TableHints, "Table hints tag included in SQL (non-null parameter).");
     }
 
     /// <summary>
@@ -943,12 +943,12 @@ public class TableHintsTests
     [TestMethod]
     [DataRow(null!, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexValues Null")]
     [DataRow(new string[0], typeof(ArgumentException), DisplayName = "NullOrEmptyIndexValues Empty")]
-    public void Index_NullOrEmptyIndexValues_ThrowsArgumentException(IEnumerable<string> indexValues, Type exceptionType)
+    public void Index_NullOrEmptyIndexValues_ThrowsArgumentException(IEnumerable<string>? indexValues, Type exceptionType)
     {
         // ARRANGE
 
         // ACT / ASSERT
-        Exception e = Assert.Throws<Exception>(() => SqlServerTableHints.Index(indexValues), "Unexpected exception");
+        Exception e = Assert.Throws<Exception>(() => SqlServerTableHints.Index(indexValues!), "Unexpected exception");
         Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
@@ -998,13 +998,13 @@ public class TableHintsTests
     [TestMethod]
     [DataRow(null!, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexValue Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NullOrEmptyIndexValue Empty")]
-    public void ForceSeek_NullOrEmptyIndexValue_ThrowsArgumentException(string indexValue, Type exceptionType)
+    public void ForceSeek_NullOrEmptyIndexValue_ThrowsArgumentException(string? indexValue, Type exceptionType)
     {
         // ARRANGE
         IEnumerable<string> indexColumnNames = ["DummyIndexColumnName"];
 
         // ACT / ASSERT
-        Exception e = Assert.Throws<Exception>(() => SqlServerTableHints.ForceSeek(indexValue, indexColumnNames), "Unexpected exception");
+        Exception e = Assert.Throws<Exception>(() => SqlServerTableHints.ForceSeek(indexValue!, indexColumnNames), "Unexpected exception");
         Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
@@ -1016,13 +1016,13 @@ public class TableHintsTests
     [TestMethod]
     [DataRow(null!, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexColumnNames Null")]
     [DataRow(new string[0], typeof(ArgumentException), DisplayName = "NullOrEmptyIndexColumnNames Empty")]
-    public void ForceSeek_NullOrEmptyIndexColumnNames_ThrowsArgumentException(IEnumerable<string> indexColumnNames, Type exceptionType)
+    public void ForceSeek_NullOrEmptyIndexColumnNames_ThrowsArgumentException(IEnumerable<string>? indexColumnNames, Type exceptionType)
     {
         // ARRANGE
         string indexValue = "DummyIndexValue";
 
         // ACT / ASSERT
-        Exception e = Assert.Throws<Exception>(() => SqlServerTableHints.ForceSeek(indexValue, indexColumnNames), "Unexpected exception");
+        Exception e = Assert.Throws<Exception>(() => SqlServerTableHints.ForceSeek(indexValue, indexColumnNames!), "Unexpected exception");
         Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
@@ -1131,23 +1131,6 @@ public class TableHintsTests
         yield return SqlServerTableHints.ForceSeek();
         yield return SqlServerTableHints.ForceSeek("DummyIndexValue", "DummyIndexColumnName");
         yield return SqlServerTableHints.SpatialWindowMaxCells(100);
-    }
-
-    /// <summary>
-    /// Read the custom tags from the comment lines of some SQL, in the same way the custom query generators read a query's tags.
-    /// </summary>
-    /// <param name="sql">The SQL.</param>
-    /// <returns>The custom values found in the SQL's comment lines.</returns>
-    private static CustomTags GetCustomTags(string sql)
-    {
-        HashSet<string> comments = sql
-            .Split('\n')
-            .Select(line => line.Trim())
-            .Where(line => line.StartsWith("-- ", StringComparison.Ordinal))
-            .Select(line => line[3..])
-            .ToHashSet();
-
-        return CustomTagExtensions.GetCustomTags(comments);
     }
 
     #endregion private methods

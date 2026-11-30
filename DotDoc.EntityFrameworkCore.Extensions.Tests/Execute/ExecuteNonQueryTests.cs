@@ -94,13 +94,13 @@ public class ExecuteNonQueryTests
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyStringSql Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NullOrEmptyStringSql Empty")]
-    public async Task ExecuteNonQueryAsync_NullOrEmptyStringSql_ThrowsArgumentException(string sql, Type exceptionType)
+    public async Task ExecuteNonQueryAsync_NullOrEmptyStringSql_ThrowsArgumentException(string? sql, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
-        Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteNonQueryAsync(sql, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteNonQueryAsync(sql!, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
         Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 

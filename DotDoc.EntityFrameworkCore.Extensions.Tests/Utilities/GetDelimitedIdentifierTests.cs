@@ -41,13 +41,13 @@ public class GetDelimitedIdentifierTests
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NameWithInvalidName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NameWithInvalidName Empty")]
     [DataRow(" ", typeof(ArgumentException), DisplayName = "NameWithInvalidName Whitespace")]
-    public void GetDelimitedIdentifier_NameWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
+    public void GetDelimitedIdentifier_NameWithInvalidName_ThrowsArgumentException(string? name, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
-        Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(name), "Unexpected exception");
+        Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(name!), "Unexpected exception");
         Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
@@ -115,13 +115,13 @@ public class GetDelimitedIdentifierTests
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NameSchemaWithInvalidName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NameSchemaWithInvalidName Empty")]
     [DataRow(" ", typeof(ArgumentException), DisplayName = "NameSchemaWithInvalidName Whitespace")]
-    public void GetDelimitedIdentifier_NameSchemaWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
+    public void GetDelimitedIdentifier_NameSchemaWithInvalidName_ThrowsArgumentException(string? name, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
-        Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(name, "Schema"), "Unexpected exception");
+        Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(name!, "Schema"), "Unexpected exception");
         Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
@@ -153,13 +153,13 @@ public class GetDelimitedIdentifierTests
     /// <param name="databaseType">The database type.</param>
     /// <param name="schema">The schema of the identifier.</param>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, null, DisplayName = "NameSchemaWithNoSchema Sqlite - Null")]
-    [DataRow(DatabaseTypes.Sqlite, "", DisplayName = "NameSchemaWithNoSchema Sqlite - Empty")]
-    [DataRow(DatabaseTypes.Sqlite, " ", DisplayName = "NameSchemaWithNoSchema Sqlite - Whitespace")]
-    [DataRow(DatabaseTypes.SqlServer, null, DisplayName = "NameSchemaWithNoSchema SqlServer - Null")]
-    [DataRow(DatabaseTypes.SqlServer, "", DisplayName = "NameSchemaWithNoSchema SqlServer - Empty")]
-    [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = "NameSchemaWithNoSchema SqlServer - Whitespace")]
-    public void GetDelimitedIdentifier_NameSchemaWithNoSchema_IgnoresSchema(string databaseType, string schema)
+    [DataRow(DatabaseTypes.Sqlite, null, DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite}Null")]
+    [DataRow(DatabaseTypes.Sqlite, "", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite}Empty")]
+    [DataRow(DatabaseTypes.Sqlite, " ", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite}Whitespace")]
+    [DataRow(DatabaseTypes.SqlServer, null, DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer}Null")]
+    [DataRow(DatabaseTypes.SqlServer, "", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer}Empty")]
+    [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer}Whitespace")]
+    public void GetDelimitedIdentifier_NameSchemaWithNoSchema_IgnoresSchema(string databaseType, string? schema)
     {
         // ARRANGE
         using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
@@ -211,14 +211,14 @@ public class GetDelimitedIdentifierTests
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "BuilderNameWithInvalidName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "BuilderNameWithInvalidName Empty")]
     [DataRow(" ", typeof(ArgumentException), DisplayName = "BuilderNameWithInvalidName Whitespace")]
-    public void GetDelimitedIdentifier_BuilderNameWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
+    public void GetDelimitedIdentifier_BuilderNameWithInvalidName_ThrowsArgumentException(string? name, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
         StringBuilder builder = new();
 
         // ACT / ASSERT
-        Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(builder, name), "Unexpected exception");
+        Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(builder, name!), "Unexpected exception");
         Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
@@ -282,14 +282,14 @@ public class GetDelimitedIdentifierTests
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "BuilderNameSchemaWithInvalidName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "BuilderNameSchemaWithInvalidName Empty")]
     [DataRow(" ", typeof(ArgumentException), DisplayName = "BuilderNameSchemaWithInvalidName Whitespace")]
-    public void GetDelimitedIdentifier_BuilderNameSchemaWithInvalidName_ThrowsArgumentException(string name, Type exceptionType)
+    public void GetDelimitedIdentifier_BuilderNameSchemaWithInvalidName_ThrowsArgumentException(string? name, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
         StringBuilder builder = new();
 
         // ACT / ASSERT
-        Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(builder, name, "Schema"), "Unexpected exception");
+        Exception e = Assert.Throws<Exception>(() => context.Database.GetDelimitedIdentifier(builder, name!, "Schema"), "Unexpected exception");
         Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
     }
 
@@ -323,13 +323,13 @@ public class GetDelimitedIdentifierTests
     /// <param name="databaseType">The database type.</param>
     /// <param name="schema">The schema of the identifier.</param>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, null, DisplayName = "BuilderNameSchemaWithNoSchema Sqlite - Null")]
-    [DataRow(DatabaseTypes.Sqlite, "", DisplayName = "BuilderNameSchemaWithNoSchema Sqlite - Empty")]
-    [DataRow(DatabaseTypes.Sqlite, " ", DisplayName = "BuilderNameSchemaWithNoSchema Sqlite - Whitespace")]
-    [DataRow(DatabaseTypes.SqlServer, null, DisplayName = "BuilderNameSchemaWithNoSchema SqlServer - Null")]
-    [DataRow(DatabaseTypes.SqlServer, "", DisplayName = "BuilderNameSchemaWithNoSchema SqlServer - Empty")]
-    [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = "BuilderNameSchemaWithNoSchema SqlServer - Whitespace")]
-    public void GetDelimitedIdentifier_BuilderNameSchemaWithNoSchema_IgnoresSchema(string databaseType, string schema)
+    [DataRow(DatabaseTypes.Sqlite, null, DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite}Null")]
+    [DataRow(DatabaseTypes.Sqlite, "", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite}Empty")]
+    [DataRow(DatabaseTypes.Sqlite, " ", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite}Whitespace")]
+    [DataRow(DatabaseTypes.SqlServer, null, DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer}Null")]
+    [DataRow(DatabaseTypes.SqlServer, "", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer}Empty")]
+    [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer}Whitespace")]
+    public void GetDelimitedIdentifier_BuilderNameSchemaWithNoSchema_IgnoresSchema(string databaseType, string? schema)
     {
         // ARRANGE
         using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));

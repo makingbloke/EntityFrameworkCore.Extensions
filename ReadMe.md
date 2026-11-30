@@ -16,7 +16,7 @@ The API documentation, generated from the code comments, is in the [wiki](https:
 
 ## Pre-Requisites
 
-The library and tests use .NET 11 and Entity Framework Core v11. 
+The library and tests use .NET 11 and Entity Framework Core v11.
 
 ## Upgrading to 7.0.0.0
 
@@ -55,10 +55,10 @@ This provides methods for database independent free text searching (meaning the 
 **from OnModelCreating in Context.cs**  
 
 ```
-// Setup the model for the FreeText and FreeText_Stemming tables.
+// Set up the model for the FreeText and FreeText_Stemming tables.
 modelBuilder.SharedTypeEntity<FreeText>(TestFreeTextTableName);
 
-// In SQLite associate the stemming table with the non stemming table
+// In SQLite associate the stemming table with the non-stemming table
 // and the Id column with the value of the ROWID column.
 if (this.DatabaseType == DatabaseTypes.Sqlite)
 {

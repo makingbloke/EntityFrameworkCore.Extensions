@@ -104,7 +104,7 @@ public class ExecutePagedQueryTests
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyStringSql Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NullOrEmptyStringSql Empty")]
-    public async Task ExecutePagedQueryAsync_NullOrEmptyStringSql_ThrowsArgumentException(string sql, Type exceptionType)
+    public async Task ExecutePagedQueryAsync_NullOrEmptyStringSql_ThrowsArgumentException(string? sql, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
@@ -113,7 +113,7 @@ public class ExecutePagedQueryTests
         long pageSize = 1;
 
         // ACT / ASSERT
-        Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecutePagedQueryAsync<TestTable1>(sql!, page, pageSize, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
         Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 
@@ -416,6 +416,7 @@ public class ExecutePagedQueryTests
     /// <param name="sql">The SQL query.</param>
     /// <param name="exceptionType">The type of exception raised.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The SQL is rejected before the database is used, so no database is needed.</remarks>
     [TestMethod]
     [DataRow(DatabaseTypes.Sqlite, "SELECT * FROM TestTable1 ORDER BY Id LIMIT 5", typeof(NotSupportedException), DisplayName = $"InvalidOrUnpageableSql {DatabaseTypes.Sqlite} Already paged")]
     [DataRow(DatabaseTypes.SqlServer, "SELECT * FROM TestTable1 ORDER BY Id OFFSET 5 ROWS", typeof(NotSupportedException), DisplayName = $"InvalidOrUnpageableSql {DatabaseTypes.SqlServer} Already paged")]
@@ -431,7 +432,7 @@ public class ExecutePagedQueryTests
     public async Task ExecutePagedQueryAsync_InvalidOrUnpageableSql_Throws(string databaseType, string sql, Type exceptionType)
     {
         // ARRANGE
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, databaseType).ConfigureAwait(false);
+        using Context context = new(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType));
 
         long page = 0;
         long pageSize = 5;
@@ -639,7 +640,7 @@ public class ExecutePagedQueryTests
     [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B'", 2L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} UNION")]
     [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.Sqlite} UNION and ORDER BY")]
     [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} UNION and ORDER BY")]
-    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, STRING_AGG(CAST(Id AS nvarchar(10)), ',') WITHIN GROUP (ORDER BY Id), COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} WITHIN GROUP")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, STRING_AGG(CAST(Id AS nvarchar(10)), ',') WITHIN GROUP (ORDER BY Id) AS Ids, COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} WITHIN GROUP")]
     [DataRow(DatabaseTypes.SqlServer, "(SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField) UNION ALL (SELECT 'D', 1)", 4L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} Queries in brackets")]
     [DataRow(DatabaseTypes.SqlServer, "(SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField) UNION ALL (SELECT 'D', 1) ORDER BY TestField", 4L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} Queries in brackets and ORDER BY")]
     public async Task ExecutePagedQueryAsync_UnnamedColumn_ReturnsPage(string databaseType, string sql, long expectedRecordCount, string? expectedValues)

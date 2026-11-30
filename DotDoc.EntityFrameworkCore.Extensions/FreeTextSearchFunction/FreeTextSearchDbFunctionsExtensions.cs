@@ -144,7 +144,7 @@ public static class FreeTextSearchDbFunctionsExtensions
     /// </summary>
     /// <param name="methodName">The method name (auto populated).</param>
     /// <returns>The exception message.</returns>
-    private static string GetExceptionMessage([CallerMemberName]string methodName = "") =>
+    private static string GetExceptionMessage([CallerMemberName] string methodName = "") =>
         $"The '{methodName}' method is not supported because the query has switched to client-evaluation. This usually happens when the arguments to the method cannot be translated to server. Rewrite the query to avoid client evaluation of arguments so that method can be translated to server.";
 
     #endregion private methods

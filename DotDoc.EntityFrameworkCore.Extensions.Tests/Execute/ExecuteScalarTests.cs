@@ -95,13 +95,13 @@ public class ExecuteScalarTests
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyStringSql Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NullOrEmptyStringSql Empty")]
-    public async Task ExecuteScalarAsync_NullOrEmptyStringSql_ThrowsArgumentException(string sql, Type exceptionType)
+    public async Task ExecuteScalarAsync_NullOrEmptyStringSql_ThrowsArgumentException(string? sql, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
-        Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteScalarAsync<int>(sql, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteScalarAsync<int>(sql!, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
         Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 
@@ -542,6 +542,9 @@ public class ExecuteScalarTests
             DatabaseTypes.Sqlite,
             customModelCreationActions: modelBuilder => modelBuilder.Entity<TestTable1>().HasIndex(e => e.TestField).IsUnique())
             .ConfigureAwait(false);
+
+        // Open the connection first, so the inserts and the upsert run on the same connection without relying on connection pooling to reuse it.
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 
         if (rowExists)
         {

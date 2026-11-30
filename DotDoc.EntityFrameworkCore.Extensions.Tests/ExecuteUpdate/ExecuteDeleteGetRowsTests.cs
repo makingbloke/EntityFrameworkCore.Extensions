@@ -727,5 +727,66 @@ public class ExecuteDeleteGetRowsTests
         Assert.AreEqual("Kept", string.Join(",", remaining), "Unexpected rows left");
     }
 
+    /// <summary>
+    /// Test ExecuteDeleteGetRowsAsync with a Where through a navigation.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The Where reads the parent's table, so the delete reads two tables (SQL Server deletes with a join, SQLite with a subquery). Only the
+    /// matching child rows must be deleted and returned. The SQL is checked by logging the commands that are run.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"WhereThroughNavigation {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"WhereThroughNavigation {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteDeleteGetRowsAsync_WhereThroughNavigation_DeletesAndReturnsMatchingRows(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+        List<string> log = [];
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder =>
+            {
+                optionsBuilder.UseExecuteUpdateExtensions();
+                optionsBuilder.LogTo(log.Add, [RelationalEventId.CommandExecuted], LogLevel.Information);
+            },
+            customModelCreationActions: modelBuilder =>
+            {
+                modelBuilder.Entity<NavigationParent>();
+                modelBuilder.Entity<NavigationChild>();
+            })
+            .ConfigureAwait(false);
+
+        NavigationParent parent = new() { Name = "Parent" };
+        parent.Children.Add(new NavigationChild { Name = "Child 1" });
+        parent.Children.Add(new NavigationChild { Name = "Child 2" });
+
+        NavigationParent other = new() { Name = "Other" };
+        other.Children.Add(new NavigationChild { Name = "Other child" });
+
+        context.AddRange(parent, other);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        context.ChangeTracker.Clear();
+        log.Clear();
+
+        // ACT
+        IList<NavigationChild> rows = await context.Set<NavigationChild>()
+            .Where(e => e.Parent.Name == "Parent")
+            .ExecuteDeleteGetRowsAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.Contains(nameof(NavigationParent), string.Join(Environment.NewLine, log), "The parent's table is not in the SQL");
+        Assert.AreEqual("Child 1,Child 2", string.Join(",", rows.Select(r => r.Name).Order(StringComparer.Ordinal)), "Unexpected rows returned");
+
+        List<string> remaining = await context.Set<NavigationChild>().Select(e => e.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual("Other child", string.Join(",", remaining), "Unexpected rows left");
+    }
+
     #endregion ExecuteDeleteGetRowsAsync tests
 }

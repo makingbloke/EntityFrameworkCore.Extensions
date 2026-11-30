@@ -8,8 +8,10 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.Extensions.Logging;
 using System.Data.Common;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.ExecuteUpdate;
@@ -520,6 +522,114 @@ public class ExecuteUpdateGetRowsTests
     }
 
     /// <summary>
+    /// Test ExecuteUpdateGetRowsAsync on a derived type of a table-per-hierarchy inheritance.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Only the rows of the derived type must be updated, and returned with the derived type's properties.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"TphDerivedType {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"TphDerivedType {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteUpdateGetRowsAsync_TphDerivedType_ReturnsUpdatedRows(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddMappedEntities)
+            .ConfigureAwait(false);
+
+        context.AddRange(new Animal { Name = "Cat" }, new Dog { Name = "Rex", Breed = "Collie" });
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        context.ChangeTracker.Clear();
+
+        // ACT
+        IList<Dog> rows = await context.Set<Dog>()
+            .ExecuteUpdateGetRowsAsync(builder => builder.SetProperty(e => e.Name, e => e.Name + " Updated"), cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.HasCount(1, rows, "Invalid count");
+        Assert.AreEqual("Rex Updated", rows[0].Name, "Unexpected name");
+        Assert.AreEqual("Collie", rows[0].Breed, "Unexpected breed");
+
+        List<string> names = await context.Set<Animal>()
+            .OrderBy(e => e.Name)
+            .Select(e => e.Name)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.AreEqual("Cat,Rex Updated", string.Join(",", names), "Unexpected rows in the table");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpdateGetRowsAsync on a shared type entity (a property bag).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>A shared type entity is only known by its name, which must be found from the query.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"SharedTypeEntity {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"SharedTypeEntity {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteUpdateGetRowsAsync_SharedTypeEntity_ReturnsUpdatedRows(string databaseType)
+    {
+        // ARRANGE
+        const string propertyBagTableName = "PropertyBag";
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder =>
+            {
+                modelBuilder.SharedTypeEntity<Dictionary<string, object>>(propertyBagTableName, builder =>
+                {
+                    builder.Property<long>("Id").ValueGeneratedNever();
+                    builder.Property<string>("Name").HasMaxLength(256);
+                    builder.HasKey("Id");
+                });
+            })
+            .ConfigureAwait(false);
+
+        DbSet<Dictionary<string, object>> propertyBags = context.Set<Dictionary<string, object>>(propertyBagTableName);
+
+        propertyBags.AddRange(
+            new Dictionary<string, object> { ["Id"] = 1L, ["Name"] = "Bag" },
+            new Dictionary<string, object> { ["Id"] = 2L, ["Name"] = "Other" });
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        context.ChangeTracker.Clear();
+
+        // ACT
+        IList<Dictionary<string, object>> rows = await propertyBags
+            .Where(e => EF.Property<string>(e, "Name") == "Bag")
+            .ExecuteUpdateGetRowsAsync(builder => builder.SetProperty(e => EF.Property<string>(e, "Name"), "Updated"), cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.HasCount(1, rows, "Invalid count");
+        Assert.AreEqual(1L, rows[0]["Id"], "Unexpected Id");
+        Assert.AreEqual("Updated", rows[0]["Name"], "Unexpected name");
+
+        List<string> names = await propertyBags
+            .OrderBy(e => EF.Property<long>(e, "Id"))
+            .Select(e => EF.Property<string>(e, "Name"))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.AreEqual("Updated,Other", string.Join(",", names), "Unexpected rows in the table");
+    }
+
+    /// <summary>
     /// Test ExecuteUpdateGetRowsAsync on an entity with an owned type.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
@@ -681,6 +791,71 @@ public class ExecuteUpdateGetRowsTests
         NavigationParent stored = await context.Set<NavigationParent>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
         Assert.AreEqual("Renamed", stored.Name, "The row wasn't updated");
         Assert.HasCount(1, stored.Children, "The child wasn't kept");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpdateGetRowsAsync with a Where through a navigation.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The Where reads the parent's table, so the update reads two tables (SQLite updates with UPDATE ... FROM, SQL Server with a join). Only the
+    /// matching child rows must be updated and returned. The SQL is checked by logging the commands that are run.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"WhereThroughNavigation {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"WhereThroughNavigation {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteUpdateGetRowsAsync_WhereThroughNavigation_UpdatesAndReturnsMatchingRows(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+        List<string> log = [];
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder =>
+            {
+                optionsBuilder.UseExecuteUpdateExtensions();
+                optionsBuilder.LogTo(log.Add, [RelationalEventId.CommandExecuted], LogLevel.Information);
+            },
+            customModelCreationActions: modelBuilder =>
+            {
+                modelBuilder.Entity<NavigationParent>();
+                modelBuilder.Entity<NavigationChild>();
+            })
+            .ConfigureAwait(false);
+
+        NavigationParent parent = new() { Name = "Parent" };
+        parent.Children.Add(new NavigationChild { Name = "Child 1" });
+        parent.Children.Add(new NavigationChild { Name = "Child 2" });
+
+        NavigationParent other = new() { Name = "Other" };
+        other.Children.Add(new NavigationChild { Name = "Other child" });
+
+        context.AddRange(parent, other);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        context.ChangeTracker.Clear();
+        log.Clear();
+
+        // ACT
+        IList<NavigationChild> rows = await context.Set<NavigationChild>()
+            .Where(e => e.Parent.Name == "Parent")
+            .ExecuteUpdateGetRowsAsync(builder => builder.SetProperty(e => e.Name, e => e.Name + " Updated"), cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.Contains(nameof(NavigationParent), string.Join(Environment.NewLine, log), "The parent's table is not in the SQL");
+        Assert.AreEqual("Child 1 Updated,Child 2 Updated", string.Join(",", rows.Select(r => r.Name).Order(StringComparer.Ordinal)), "Unexpected rows returned");
+
+        List<string> names = await context.Set<NavigationChild>()
+            .Select(e => e.Name)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.AreEqual("Child 1 Updated,Child 2 Updated,Other child", string.Join(",", names.Order(StringComparer.Ordinal)), "Unexpected rows in the table");
     }
 
     #endregion ExecuteUpdateGetRowsAsync tests

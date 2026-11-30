@@ -88,6 +88,8 @@ The database provider is not SQLite or SQL Server\.
 On SQL Server, if the select list \(the first one, for a set operation\) contains `*` or `table.*`, every other column must have a
 name \(e\.g\. `COUNT(*) OVER () AS Total`\), as the rows are counted by selecting from the query, and SQL Server needs every column it
 selects from to have a name\.
+Also on SQL Server, at most one column can be left without a name, as SQL Server gives every unnamed column the same empty name, and EF Core
+can't read a result with two columns of the same name\.
 
 <a name='DotDoc.EntityFrameworkCore.Extensions.Execute.ExecuteExtensions.ExecutePagedQueryAsync_TSource_(thisMicrosoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.FormattableString,long,long,System.Threading.CancellationToken)'></a>
 
@@ -163,3 +165,5 @@ The database provider is not SQLite or SQL Server\.
 On SQL Server, if the select list \(the first one, for a set operation\) contains `*` or `table.*`, every other column must have a
 name \(e\.g\. `COUNT(*) OVER () AS Total`\), as the rows are counted by selecting from the query, and SQL Server needs every column it
 selects from to have a name\.
+Also on SQL Server, at most one column can be left without a name, as SQL Server gives every unnamed column the same empty name, and EF Core
+can't read a result with two columns of the same name\.

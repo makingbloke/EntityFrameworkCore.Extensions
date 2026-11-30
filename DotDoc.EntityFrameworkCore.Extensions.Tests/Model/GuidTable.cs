@@ -8,7 +8,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 
 /// <summary>
-/// Test Table.
+/// Guid Table, with a <see cref="Guid"/> key.
 /// </summary>
 [Table("GuidTable")]
 public class GuidTable

@@ -1181,7 +1181,7 @@ public class SqliteNoCaseTranslatorTests
     }
 
     /// <summary>
-    /// Gets the result of a query from <see cref="GetMethodQuery"/>.
+    /// Gets the result of a query from <see cref="GetMethodQuery"/> or <see cref="GetArgumentQuery"/>.
     /// </summary>
     /// <param name="query">The query.</param>
     /// <returns>The first result as a string, or <see langword="null"/> if there is none.</returns>
@@ -1237,13 +1237,12 @@ public class SqliteNoCaseTranslatorTests
 
     /// <summary>
     /// Opens a new SQLite test database with the NOCASE replacement, and a <see cref="NavigationParent"/> with one <see cref="NavigationChild"/>,
-    /// both with names ending in an upper case word.
+    /// both with names ending in an upper case word, given the NOCASE collation by UseCaseInsensitiveCollation.
     /// </summary>
-    /// <param name="useCaseInsensitiveCollation">Whether to call UseCaseInsensitiveCollation, which gives the names the NOCASE collation.</param>
     /// <returns>The database context.</returns>
-    private async Task<Context> OpenNavigationDatabaseAsync(bool useCaseInsensitiveCollation = true)
+    private async Task<Context> OpenNavigationDatabaseAsync()
     {
-        Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation, "First", addNavigationEntities: true).ConfigureAwait(false);
+        Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "First", addNavigationEntities: true).ConfigureAwait(false);
 
         NavigationParent parent = new() { Name = "Parent ÉCOLE" };
         parent.Children.Add(new NavigationChild { Name = "Child ÉCOLE" });

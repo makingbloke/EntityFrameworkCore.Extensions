@@ -99,13 +99,13 @@ public class ExecuteInsertRawSqlTests
     [DataRow("   ", typeof(ArgumentException), DisplayName = "InvalidStringSql Whitespace only")]
     [DataRow("-- comment", typeof(ArgumentException), DisplayName = "InvalidStringSql Comment only")]
     [DataRow("INSERT INTO TestTable1 (TestField) VALUES ('abc)", typeof(ArgumentException), DisplayName = "InvalidStringSql Unclosed string")]
-    public async Task ExecuteInsertAsync_InvalidStringSql_ThrowsArgumentException(string sql, Type exceptionType)
+    public async Task ExecuteInsertAsync_InvalidStringSql_ThrowsArgumentException(string? sql, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         // ACT / ASSERT
-        Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteInsertAsync<long>(sql, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
+        Exception e = await Assert.ThrowsAsync<Exception>(() => context.Database.ExecuteInsertAsync<long>(sql!, this._testContext.CancellationToken), "Unexpected exception").ConfigureAwait(false);
         Assert.AreEqual(exceptionType, e.GetType(), "Invalid exception type");
     }
 
@@ -308,6 +308,9 @@ public class ExecuteInsertRawSqlTests
             DatabaseTypes.Sqlite,
             customModelCreationActions: modelBuilder => modelBuilder.Entity<TestTable1>().HasIndex(e => e.TestField).IsUnique())
             .ConfigureAwait(false);
+
+        // Open the connection first, so both inserts run on the same connection without relying on connection pooling to reuse it.
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 
         long existingId = await context.Database.ExecuteInsertAsync<long>("INSERT INTO TestTable1 (TestField) VALUES ({0})", cancellationToken, "Existing").ConfigureAwait(false);
 

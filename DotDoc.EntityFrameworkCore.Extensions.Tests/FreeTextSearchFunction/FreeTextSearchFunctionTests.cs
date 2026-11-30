@@ -85,7 +85,7 @@ public class FreeTextSearchFunctionTests
     [TestMethod]
     [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyTableName Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NullOrEmptyTableName Empty")]
-    public void SetStemmingTable_NullOrEmptyTableName_ThrowsArgumentException(string tableName, Type exceptionType)
+    public void SetStemmingTable_NullOrEmptyTableName_ThrowsArgumentException(string? tableName, Type exceptionType)
     {
         // ARRANGE
         using Context context = new(
@@ -94,7 +94,7 @@ public class FreeTextSearchFunctionTests
             customModelCreationActions: modelBuilder =>
             {
                 modelBuilder.SharedTypeEntity<FreeText>(Context.TestFreeTextTableName)
-                    .SetStemmingTable(tableName);
+                    .SetStemmingTable(tableName!);
             });
 
         // ACT / ASSERT
@@ -123,12 +123,12 @@ public class FreeTextSearchFunctionTests
     /// <summary>
     /// Test SetStemmingTable and GetStemmingTable.
     /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>Only the model is built, so no database is needed.</remarks>
     [TestMethod]
-    public async Task GetStemmingTable_StemmingTableSet_ReturnsTableName()
+    public void GetStemmingTable_StemmingTableSet_ReturnsTableName()
     {
         // ARRANGE / ACT (SetStemmingTable is called in Context.OnModelCreating).
-        using Context context = await DatabaseUtils.OpenDatabaseAsync(this._testContext, DatabaseTypes.Sqlite).ConfigureAwait(false);
+        using Context context = new(DatabaseTypes.Sqlite, DatabaseUtils.GetDummyConnectionString(DatabaseTypes.Sqlite));
 
         IEntityType entityType = context.Model.FindEntityType(Context.TestFreeTextTableName)!;
         string? stemmingTableName = entityType.GetStemmingTable();
@@ -217,7 +217,8 @@ public class FreeTextSearchFunctionTests
                     .ToListAsync(this._testContext.CancellationToken)
                     .ConfigureAwait(false);
             },
-            "Unexpected exception");
+            "Unexpected exception")
+            .ConfigureAwait(false);
 
         Assert.Contains(stemmingTableName, exception.Message, "Unexpected exception message");
     }

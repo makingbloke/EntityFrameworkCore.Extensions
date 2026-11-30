@@ -2,7 +2,6 @@
 // This file is licensed to you under the MIT license.
 // See the License.txt file in the solution root for more information.
 
-using DotDoc.EntityFrameworkCore.Extensions.CaseInsensitivity;
 using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using Microsoft.EntityFrameworkCore;
@@ -52,10 +51,10 @@ public class DatabaseTypeTests
     public void GetDatabaseType_NullMigrationBuilder_ThrowsArgumentNullException()
     {
         // ARRANGE
-        MigrationBuilder database = null!;
+        MigrationBuilder migrationBuilder = null!;
 
         // ACT / ASSERT
-        Assert.ThrowsExactly<ArgumentNullException>(() => database.GetDatabaseType(), "Unexpected exception");
+        Assert.ThrowsExactly<ArgumentNullException>(() => migrationBuilder.GetDatabaseType(), "Unexpected exception");
     }
 
     /// <summary>
@@ -78,6 +77,27 @@ public class DatabaseTypeTests
     }
 
     /// <summary>
+    /// Test GetDatabaseType extension with a DatabaseFacade parameter for a provider that is not supported.
+    /// </summary>
+    /// <remarks>Uses the EF Core in-memory provider. No database is opened.</remarks>
+    [TestMethod]
+    public void GetDatabaseType_DatabaseFacadeUnsupportedProvider_ReturnsNull()
+    {
+        // ARRANGE
+        DbContextOptions options = new DbContextOptionsBuilder()
+            .UseInMemoryDatabase(nameof(this.GetDatabaseType_DatabaseFacadeUnsupportedProvider_ReturnsNull))
+            .Options;
+
+        using DbContext context = new(options);
+
+        // ACT
+        string? actualDatabaseType = context.Database.GetDatabaseType();
+
+        // ASSERT
+        Assert.IsNull(actualDatabaseType, "Unexpected database type");
+    }
+
+    /// <summary>
     /// Test GetDatabaseType extension with a <see cref="DbContextOptions"/> parameter.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
@@ -93,8 +113,7 @@ public class DatabaseTypeTests
         using Context context = new(
             databaseType,
             DatabaseUtils.GetDummyConnectionString(databaseType),
-            customConfigurationActions: optionsBuilder => actualDatabaseType = optionsBuilder.Options.GetDatabaseType(),
-            customModelCreationActions: modelBuilder => modelBuilder.UseCaseInsensitiveCollation(databaseType));
+            customConfigurationActions: optionsBuilder => actualDatabaseType = optionsBuilder.Options.GetDatabaseType());
 
         _ = context.Model;
 
