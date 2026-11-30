@@ -335,7 +335,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>The number of rows updated / inserted in the database.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="updateSetPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or a row has to be inserted and the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, a <c>Where</c> tests the type of the entity (e.g. <c>e is Dog</c>; use <c>OfType&lt;Dog&gt;()</c> instead), or a row has to be inserted and the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
     /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server.</exception>
     /// <remarks>
     /// The upsert enlists in an existing transaction, or creates one, then executes the update first and if no rows are updated then executes the insert.
@@ -358,6 +358,7 @@ public static partial class ExecuteUpdateExtensions
         // The insert would reject an abstract entity type, but only when no row matches, so it's checked here so that the call fails whatever
         // the data. The insert's query shape is still only checked by the custom query generator when it writes the INSERT.
         _ = GetInsertEntityTypeName(source, context, nameof(ExecuteUpsertGetCountAsync));
+        ThrowIfWhereTestsEntityType(source, nameof(ExecuteUpsertGetCountAsync));
 
         // SQL Server supports MERGE which can be used to do an upsert but requires extra work to ensure the Update and Insert are run inside the same
         // transaction. SQLite does not support MERGE but has an INSERT ... ON CONFLICT DO UPDATE syntax. The problem with this is that it requires the
@@ -413,7 +414,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>An <see cref="IList{TSource}"/> containing the updated / inserted rows.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="updateSetPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, the query uses an operator that can't be used in the update, or a row has to be inserted and the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, a <c>Where</c> tests the type of the entity (e.g. <c>e is Dog</c>; use <c>OfType&lt;Dog&gt;()</c> instead), the query uses an operator that can't be used in the update, or a row has to be inserted and the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
     /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server, the table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
     /// The upsert enlists in an existing transaction, or creates one, then executes the update first and if no rows are updated then executes the insert.
@@ -438,6 +439,7 @@ public static partial class ExecuteUpdateExtensions
         // The insert would reject an abstract entity type, but only when no row matches, so it's checked here so that the call fails whatever
         // the data. The insert's query shape is still only checked by the custom query generator when it writes the INSERT.
         _ = GetInsertEntityTypeName(source, context, nameof(ExecuteUpsertGetRowsAsync));
+        ThrowIfWhereTestsEntityType(source, nameof(ExecuteUpsertGetRowsAsync));
 
         return await ExecuteInTransactionAsync(
             context,
@@ -623,6 +625,52 @@ public static partial class ExecuteUpdateExtensions
         {
             throw new NotSupportedException($"{methodName} does not support entity types in an inheritance hierarchy mapped with TPT or TPC ({rootType.DisplayName()}).");
         }
+    }
+
+    /// <summary>
+    /// Throws an exception if a <c>Where</c> of an upsert's query tests the type of the entity (<c>is</c>, <c>as</c>, a cast or <c>GetType()</c>)
+    /// against a type that not every <typeparamref name="TSource"/> is.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the elements of <paramref name="source" />.</typeparam>
+    /// <param name="source">The upsert's query.</param>
+    /// <param name="methodName">The name of the calling method, used in the exception message.</param>
+    /// <exception cref="InvalidOperationException">A <c>Where</c> tests the type of the entity.</exception>
+    private static void ThrowIfWhereTestsEntityType<TSource>(IQueryable<TSource> source, string methodName)
+        where TSource : class
+    {
+        // The insert removes the Where, so it inserts a row of TSource. If the Where only matches a derived type (e.g.
+        // Set<Animal>().Where(a => a is Dog && a.Name == "Rex")), the update never finds the row inserted, and every call inserts another one.
+        // OfType<Dog>() makes the query a query on Dog, so the insert inserts a Dog. Only the Where chain on the query itself is checked, as
+        // that's what the insert removes.
+        Expression? expression = source.Expression;
+
+        while (expression is MethodCallExpression call)
+        {
+            if (call.Method.Name == nameof(Queryable.Where)
+                && call.Method.DeclaringType == typeof(Queryable)
+                && StripQuotes(call.Arguments[1]) is LambdaExpression { Parameters: [ParameterExpression parameter] } predicate
+                && EntityTypeTestFinder.Find(predicate.Body, parameter, typeof(TSource)) is { } testedType)
+            {
+                throw new InvalidOperationException($"{methodName} doesn't support a Where that tests the type of the entity ({testedType.Name}), as it would insert a row of type {typeof(TSource).Name}, which the update wouldn't find. Use OfType<{testedType.Name}>() to upsert a row of type {testedType.Name}.");
+            }
+
+            expression = call.Arguments.Count > 0 ? call.Arguments[0] : null;
+        }
+    }
+
+    /// <summary>
+    /// Removes the quotes around a lambda passed to a <see cref="Queryable"/> method.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The expression without its quotes.</returns>
+    private static Expression StripQuotes(Expression expression)
+    {
+        while (expression.NodeType == ExpressionType.Quote)
+        {
+            expression = ((UnaryExpression)expression).Operand;
+        }
+
+        return expression;
     }
 
     /// <summary>
@@ -913,4 +961,151 @@ public static partial class ExecuteUpdateExtensions
     }
 
     #endregion private HasTableHintsVisitor class
+
+    #region private EntityTypeTestFinder class
+
+    /// <summary>
+    /// Finds a test of an entity's type (<c>is</c>, <c>as</c>, a cast or <c>GetType()</c>) in a predicate.
+    /// </summary>
+    private sealed class EntityTypeTestFinder : ExpressionVisitor
+    {
+        #region private fields
+
+        /// <summary>
+        /// The predicate's parameter, the entity.
+        /// </summary>
+        private readonly ParameterExpression _parameter;
+
+        /// <summary>
+        /// The CLR type of the entity.
+        /// </summary>
+        private readonly Type _entityClrType;
+
+        /// <summary>
+        /// The first type tested for, or <see langword="null"/> if none has been found.
+        /// </summary>
+        private Type? _testedType;
+
+        #endregion private fields
+
+        #region private constructors
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="EntityTypeTestFinder"/> class.
+        /// </summary>
+        /// <param name="parameter">The predicate's parameter, the entity.</param>
+        /// <param name="entityClrType">The CLR type of the entity.</param>
+        private EntityTypeTestFinder(ParameterExpression parameter, Type entityClrType)
+        {
+            this._parameter = parameter;
+            this._entityClrType = entityClrType;
+        }
+
+        #endregion private constructors
+
+        #region public methods
+
+        /// <summary>
+        /// Finds the first test of an entity's type against a type that not every entity of <paramref name="entityClrType"/> is.
+        /// </summary>
+        /// <param name="predicate">The predicate's body.</param>
+        /// <param name="parameter">The predicate's parameter, the entity.</param>
+        /// <param name="entityClrType">The CLR type of the entity.</param>
+        /// <returns>The type tested for, or <see langword="null"/> if there's no such test.</returns>
+        public static Type? Find(Expression predicate, ParameterExpression parameter, Type entityClrType)
+        {
+            EntityTypeTestFinder finder = new(parameter, entityClrType);
+            finder.Visit(predicate);
+            return finder._testedType;
+        }
+
+        #endregion public methods
+
+        #region protected methods
+
+        /// <inheritdoc/>
+        protected override Expression VisitBinary(BinaryExpression node)
+        {
+            // e.GetType() == typeof(Dog). Only the entity's own type gives the same rows as the query without it.
+            if (node.NodeType is ExpressionType.Equal or ExpressionType.NotEqual)
+            {
+                Type? comparedType = this.GetComparedType(node.Left, node.Right) ?? this.GetComparedType(node.Right, node.Left);
+
+                if (comparedType is not null && comparedType != this._entityClrType)
+                {
+                    this.SetTestedType(comparedType);
+                }
+            }
+
+            return base.VisitBinary(node);
+        }
+
+        /// <inheritdoc/>
+        protected override Expression VisitTypeBinary(TypeBinaryExpression node)
+        {
+            // e is Dog.
+            if (node.Expression == this._parameter)
+            {
+                this.SetTestedTypeIfNotEveryEntity(node.TypeOperand);
+            }
+
+            return base.VisitTypeBinary(node);
+        }
+
+        /// <inheritdoc/>
+        protected override Expression VisitUnary(UnaryExpression node)
+        {
+            // e as Dog, or (Dog)e. A cast to a base type or an interface every entity has (e.g. (IEntity)e) doesn't test the type.
+            if ((node.NodeType is ExpressionType.TypeAs or ExpressionType.Convert or ExpressionType.ConvertChecked) && node.Operand == this._parameter)
+            {
+                this.SetTestedTypeIfNotEveryEntity(node.Type);
+            }
+
+            return base.VisitUnary(node);
+        }
+
+        #endregion protected methods
+
+        #region private methods
+
+        /// <summary>
+        /// Gets the type that the entity's <c>GetType()</c> is compared with.
+        /// </summary>
+        /// <param name="getTypeCall">The side of the comparison that may be the call to <c>GetType()</c>.</param>
+        /// <param name="type">The other side of the comparison, which may be a type.</param>
+        /// <returns>The type, or <see langword="null"/> if the comparison isn't of the entity's <c>GetType()</c> with a type.</returns>
+        private Type? GetComparedType(Expression getTypeCall, Expression type)
+        {
+            return getTypeCall is MethodCallExpression { Method.Name: nameof(GetType), Arguments: [], Object: { } instance }
+                && instance == this._parameter
+                && type is ConstantExpression { Value: Type comparedType }
+                ? comparedType
+                : null;
+        }
+
+        /// <summary>
+        /// Records a type tested for, if it's the first one found.
+        /// </summary>
+        /// <param name="type">The type.</param>
+        private void SetTestedType(Type type)
+        {
+            this._testedType ??= type;
+        }
+
+        /// <summary>
+        /// Records a type tested for, if not every entity is of that type and it's the first one found.
+        /// </summary>
+        /// <param name="type">The type.</param>
+        private void SetTestedTypeIfNotEveryEntity(Type type)
+        {
+            if (!type.IsAssignableFrom(this._entityClrType))
+            {
+                this.SetTestedType(type);
+            }
+        }
+
+        #endregion private methods
+    }
+
+    #endregion private EntityTypeTestFinder class
 }

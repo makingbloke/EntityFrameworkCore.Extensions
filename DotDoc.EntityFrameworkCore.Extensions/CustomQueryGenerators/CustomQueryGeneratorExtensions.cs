@@ -115,12 +115,12 @@ internal static class CustomQueryGeneratorExtensions
     }
 
     /// <summary>
-    /// Check if the predicate of an insert's query only tests the discriminator column against constants, which is the filter EF Core adds to
-    /// a query on a derived type in a table-per-hierarchy inheritance hierarchy.
+    /// Check if the predicate of an insert's query is the filter on the discriminator column that EF Core adds to a query on a derived type in a
+    /// table-per-hierarchy inheritance hierarchy: a test for exactly the discriminator values of the entity type and the types derived from it.
     /// </summary>
     /// <param name="updateExpression">The update expression the insert is generated from.</param>
     /// <param name="entityType">The entity type of the row being inserted.</param>
-    /// <returns><see langword="true"/> if the predicate is the discriminator filter, otherwise <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> if the predicate is the entity type's discriminator filter, otherwise <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="updateExpression"/> or <paramref name="entityType"/> is <see langword="null"/>.</exception>
     public static bool IsDiscriminatorFilter(this UpdateExpression updateExpression, IEntityType entityType)
     {
@@ -137,17 +137,28 @@ internal static class CustomQueryGeneratorExtensions
             return false;
         }
 
-        // EF Core tests a type without derived types with =, and a type with derived types with IN.
-        return updateExpression.SelectExpression.Predicate switch
+        // EF Core tests the values of the type's concrete types (itself and the types derived from it): one with =, more than one with IN. The
+        // values are compared with them, as the caller's own Where on the discriminator (e.g. Set<Animal>().Where(a => a is Dog)) gives the same
+        // SQL, and would be ignored, inserting a row of the entity type rather than of the type it tested for.
+        IReadOnlyList<SqlExpression>? values = updateExpression.SelectExpression.Predicate switch
         {
-            SqlBinaryExpression { OperatorType: ExpressionType.Equal, Left: ColumnExpression column, Right: SqlConstantExpression }
-                => IsTableColumn(column, updateExpression.Table, columnName),
+            SqlBinaryExpression { OperatorType: ExpressionType.Equal, Left: ColumnExpression column, Right: SqlConstantExpression value }
+                when IsTableColumn(column, updateExpression.Table, columnName) => [value],
 
-            InExpression { Item: ColumnExpression column, Values: { } values }
-                => IsTableColumn(column, updateExpression.Table, columnName) && values.All(value => value is SqlConstantExpression),
+            InExpression { Item: ColumnExpression column, Values: { } inValues }
+                when IsTableColumn(column, updateExpression.Table, columnName) => inValues,
 
-            _ => false,
+            _ => null,
         };
+
+        if (values is null || !values.All(value => value is SqlConstantExpression))
+        {
+            return false;
+        }
+
+        HashSet<object?> expectedValues = [.. entityType.GetConcreteDerivedTypesInclusive().Select(type => type.GetDiscriminatorValue())];
+
+        return expectedValues.SetEquals(values.Cast<SqlConstantExpression>().Select(value => value.Value));
     }
 
     #endregion public methods

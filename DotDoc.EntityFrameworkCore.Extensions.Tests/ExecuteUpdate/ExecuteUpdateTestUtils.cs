@@ -8,6 +8,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using System.Linq.Expressions;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.ExecuteUpdate;
 
@@ -136,6 +137,23 @@ internal static class ExecuteUpdateTestUtils
         };
 
         Assert.AreEqual(expectedMessage, exception.Message, "Unexpected exception message");
+    }
+
+    /// <summary>
+    /// Get a predicate that tests whether an <see cref="Animal"/> is a <see cref="Dog"/>.
+    /// </summary>
+    /// <param name="typeTest">How the predicate tests the type: <c>is</c>, <c>as</c>, <c>cast</c> or <c>GetType</c>.</param>
+    /// <returns>The predicate.</returns>
+    internal static Expression<Func<Animal, bool>> GetDerivedTypeTest(string typeTest)
+    {
+        return typeTest switch
+        {
+            "is" => e => e is Dog && e.Name == "Rex",
+            "as" => e => (e as Dog)!.Breed == "Collie",
+            "cast" => e => ((Dog)e).Breed == "Collie",
+            "GetType" => e => e.GetType() == typeof(Dog),
+            _ => throw new ArgumentException($"Unknown type test {typeTest}", nameof(typeTest))
+        };
     }
 
     /// <summary>

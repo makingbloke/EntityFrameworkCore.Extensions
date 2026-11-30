@@ -16,6 +16,7 @@ using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using System.Data.Common;
+using System.Linq.Expressions;
 using System.Transactions;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.ExecuteUpdate;
@@ -1362,6 +1363,122 @@ public class ExecuteUpsertGetRowsTests
 
         Assert.HasCount(rowExists ? 1 : 0, rows, "Unexpected count");
         Assert.IsTrue(rows.All(r => r.Name == "Van"), "The row has been updated");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpsertGetRowsAsync on the base type of a table-per-hierarchy inheritance hierarchy with a Where that tests for a derived type.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="typeTest">How the Where tests the type: is, as, a cast or GetType().</param>
+    /// <param name="rowExists">If true a row matches, so the upsert would only need to update it.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The insert removes the Where, so it would insert an Animal, which the update would never find, and every call would insert another
+    /// row. The upsert must throw before anything is run, even when a row matches, so that the result doesn't depend on the data.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, "is", true, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.Sqlite} is, row exists")]
+    [DataRow(DatabaseTypes.Sqlite, "is", false, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.Sqlite} is, no row")]
+    [DataRow(DatabaseTypes.Sqlite, "as", false, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.Sqlite} as")]
+    [DataRow(DatabaseTypes.Sqlite, "cast", false, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.Sqlite} cast")]
+    [DataRow(DatabaseTypes.Sqlite, "GetType", false, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.Sqlite} GetType")]
+    [DataRow(DatabaseTypes.SqlServer, "is", true, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.SqlServer} is, row exists")]
+    [DataRow(DatabaseTypes.SqlServer, "is", false, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.SqlServer} is, no row")]
+    [DataRow(DatabaseTypes.SqlServer, "as", false, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.SqlServer} as")]
+    [DataRow(DatabaseTypes.SqlServer, "cast", false, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.SqlServer} cast")]
+    [DataRow(DatabaseTypes.SqlServer, "GetType", false, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.SqlServer} GetType")]
+    public async Task ExecuteUpsertGetRowsAsync_TphWhereTestsDerivedType_ThrowsInvalidOperationException(string databaseType, string typeTest, bool rowExists)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddMappedEntities)
+            .ConfigureAwait(false);
+
+        if (rowExists)
+        {
+            context.Add(new Dog { Name = "Rex", Breed = "Collie" });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        Expression<Func<Animal, bool>> predicate = ExecuteUpdateTestUtils.GetDerivedTypeTest(typeTest);
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => context.Set<Animal>()
+                .Where(predicate)
+                .ExecuteUpsertGetRowsAsync(builder => builder.SetProperty(e => e.Name, "Max"), cancellationToken: cancellationToken),
+            "Unexpected exception")
+            .ConfigureAwait(false);
+
+        Assert.AreEqual("ExecuteUpsertGetRowsAsync doesn't support a Where that tests the type of the entity (Dog), as it would insert a row of type Animal, which the update wouldn't find. Use OfType<Dog>() to upsert a row of type Dog.", exception.Message, "Unexpected exception message");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        List<Animal> rows = await context.Set<Animal>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.HasCount(rowExists ? 1 : 0, rows, "Unexpected count");
+        Assert.IsTrue(rows.All(r => r.Name == "Rex"), "The row has been updated");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpsertGetRowsAsync on the base type of a table-per-hierarchy inheritance hierarchy with OfType for a derived type.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="rowExists">If true the row exists so it is updated, else it is inserted.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>OfType, rather than a Where that tests the type, makes the query a query on the derived type, so the row inserted is of that type.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"TphOfTypeDerivedType {DatabaseTypes.Sqlite} Update")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"TphOfTypeDerivedType {DatabaseTypes.Sqlite} Insert")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"TphOfTypeDerivedType {DatabaseTypes.SqlServer} Update")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"TphOfTypeDerivedType {DatabaseTypes.SqlServer} Insert")]
+    public async Task ExecuteUpsertGetRowsAsync_TphOfTypeDerivedType_UpsertsAndReturnsRow(string databaseType, bool rowExists)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddMappedEntities)
+            .ConfigureAwait(false);
+
+        if (rowExists)
+        {
+            context.Add(new Dog { Name = "Rex", Breed = "Collie" });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        // ACT
+        IList<Dog> results = await context.Set<Animal>()
+            .OfType<Dog>()
+            .Where(e => e.Name == "Rex")
+            .ExecuteUpsertGetRowsAsync(
+                updateSetPropertyCalls: builder => builder.SetProperty(e => e.Breed, "Spaniel"),
+                insertSetPropertyCalls: builder => builder
+                    .SetProperty(e => e.Name, "Rex")
+                    .SetProperty(e => e.Breed, "Spaniel"),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        Assert.HasCount(1, results, "Invalid count");
+        Assert.AreEqual("Spaniel", results[0].Breed, "Unexpected breed returned");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        List<Animal> rows = await context.Set<Animal>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.HasCount(1, rows, "Unexpected count");
+        Dog? dog = rows[0] as Dog;
+        Assert.IsNotNull(dog, "The row was not read back as a Dog");
+        Assert.AreEqual("Spaniel", dog.Breed, "Unexpected breed");
     }
 
     /// <summary>

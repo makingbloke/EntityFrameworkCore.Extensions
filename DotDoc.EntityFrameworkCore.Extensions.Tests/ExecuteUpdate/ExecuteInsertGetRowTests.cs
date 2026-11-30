@@ -666,6 +666,45 @@ public class ExecuteInsertGetRowTests
     }
 
     /// <summary>
+    /// Test ExecuteInsertGetRowAsync on the base type of a table-per-hierarchy inheritance hierarchy with a Where that tests for a derived type.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The Where gives the same SQL as EF Core's own filter on a derived type, but isn't the filter for the type being inserted (Animal), so it
+    /// must be rejected rather than ignored, which inserted an Animal.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"TphWhereTestsDerivedType {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertGetRowAsync_TphWhereTestsDerivedType_ThrowsInvalidOperationException(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddMappedEntities)
+            .ConfigureAwait(false);
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => context.Set<Animal>()
+                .Where(e => e is Dog)
+                .ExecuteInsertGetRowAsync(builder => builder.SetProperty(e => e.Name, "Rex"), cancellationToken),
+            "Unexpected exception")
+            .ConfigureAwait(false);
+
+        Assert.Contains("must be called on the table itself", exception.Message, "Unexpected exception message");
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        int rowCount = await context.Set<Animal>().CountAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(0, rowCount, "Unexpected count");
+    }
+
+    /// <summary>
     /// Test ExecuteInsertGetRowAsync on an abstract entity type.
     /// </summary>
     /// <param name="databaseType">Database type.</param>
