@@ -60,24 +60,22 @@ public static class SqliteNoCaseReplacementExtensions
     /// a comparison, with the string being searched as the left-hand operand: an explicit collation (Collate) first, then the
     /// collation of a column, the string being searched before the string searched for, with a column without a collation as
     /// BINARY. So "abc".Contains(e.Name) ignores case when Name is NOCASE, but e.Code.Contains(e.Name) doesn't when Code has no
-    /// collation, as e.Code == e.Name doesn't;
-    /// </description></item>
-    /// <item><description>
-    /// Gives the result of Replace, Substring, ToLower, ToUpper and Trim / TrimStart / TrimEnd on a NOCASE column, and of a concatenation,
-    /// ?? or conditional expression with a NOCASE operand, the NOCASE collation, as SQL Server gives the result its operands' collation,
-    /// so comparing the result, sorting or grouping by it, or calling one of these methods on it, ignores case too.
+    /// collation, as e.Code == e.Name doesn't.
     /// </description></item>
     /// </list>
     /// <para>
-    /// Everything else is unchanged: when those rules give another collation, or none (such as a column that isn't NOCASE or has no
-    /// collation, a constant searched for another constant, a number converted to a string, or a column from raw SQL), those methods use
-    /// EF Core's own translation and SQLite's built-in functions.
+    /// Everything else follows SQLite's own rules, which differ from SQL Server's: only a column or an explicit collation has a collation.
+    /// The result of a function (including ToLower, Substring, Replace and Trim), a concatenation, a ?? or conditional expression, or a
+    /// subquery (e.g. FirstOrDefault or Max) has none, even when its operands are NOCASE, so comparing, sorting or grouping by it, or calling
+    /// Contains, StartsWith and the other methods on it, is case sensitive (SQL Server gives these their operands' collation). Give it the
+    /// collation where it's needed, e.g. <c>EF.Functions.Collate(e.First + e.Last, "NOCASE") == value</c>. When those rules give another
+    /// collation, or none (such as a column that isn't NOCASE or has no collation, a constant searched for another constant, a number converted
+    /// to a string, or a column from raw SQL), the methods use EF Core's own translation and SQLite's built-in functions.
     /// </para>
     /// <para>
-    /// Computed values read from a subquery: a concatenation, ?? or conditional expression, or the result of Replace, Trim, ToLower and so on,
-    /// that EF Core reads from a subquery (e.g. a GroupBy key, or a value from a Union) keeps the NOCASE collation for comparing, sorting and grouping,
-    /// but Contains, StartsWith and the other methods on it don't ignore case, as its collation can't be seen there. Give it the collation where
-    /// the method is called, e.g. <c>EF.Functions.Collate(key, "NOCASE").StartsWith(value)</c>.
+    /// A value with an explicit collation that EF Core reads from a subquery (e.g. a GroupBy key, or a value from a Union) keeps it for comparing,
+    /// sorting and grouping, as SQLite keeps it, but Contains, StartsWith and the other methods on it don't ignore case, as its collation can't
+    /// be seen there. Give it the collation where the method is called, e.g. <c>EF.Functions.Collate(key, "NOCASE").StartsWith(value)</c>.
     /// </para>
     /// <para>
     /// Connection pooling: Microsoft.Data.Sqlite pools connections by default, with one pool per connection string. Once a connection that uses
@@ -107,8 +105,7 @@ public static class SqliteNoCaseReplacementExtensions
 
                 optionsBuilder
                     .AddMethodCallTranslatorPlugin<SqliteNoCaseTranslatorPlugin>()
-                    .AddInterceptors(SqliteNoCaseReplacementInterceptor.Instance)
-                    .AddInterceptors(SqliteNoCaseQueryExpressionInterceptor.Instance);
+                    .AddInterceptors(SqliteNoCaseReplacementInterceptor.Instance);
                 break;
 
             default:

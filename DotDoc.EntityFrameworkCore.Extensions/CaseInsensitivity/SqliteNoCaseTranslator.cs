@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Collections.Frozen;
-using System.Linq.Expressions;
 using System.Reflection;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.CaseInsensitivity;
@@ -22,8 +21,8 @@ namespace DotDoc.EntityFrameworkCore.Extensions.CaseInsensitivity;
 /// functions registered by <see cref="SqliteNoCaseReplacementInterceptor"/>, so they ignore case as the collation does. Which collation
 /// applies follows SQLite's rules for a comparison, with the string being searched as the left-hand operand, so the methods that search a
 /// constant or parameter for a NOCASE column (e.g. <c>"abc".Contains(e.Name)</c>) are translated too.
-/// The methods that return a string (Replace, Substring, ToLower, ToUpper and the Trim methods) give their result the NOCASE collation,
-/// as SQL Server gives a function's result its argument's collation.
+/// Everything else follows SQLite too: only a column or an explicit COLLATE has a collation, so the result of a function (including Replace
+/// and Trim), a concatenation, COALESCE, CASE or a subquery has none.
 /// </remarks>
 internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
 {
@@ -48,17 +47,10 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
         [GetMethod(typeof(string), nameof(string.Replace), [typeof(char), typeof(char)])] = new(null, 0, static (translator, column, arguments) => translator.TranslateReplace(column, arguments[0], arguments[1])),
         [GetMethod(typeof(string), nameof(string.StartsWith), [typeof(string)])] = new(null, 0, static (translator, column, arguments) => translator.TranslateStartsWith(column, arguments[0])),
         [GetMethod(typeof(string), nameof(string.StartsWith), [typeof(char)])] = new(null, 0, static (translator, column, arguments) => translator.TranslateStartsWith(column, arguments[0])),
-        [GetMethod(typeof(string), nameof(string.Substring), [typeof(int)])] = new(null, null, static (translator, column, arguments) => translator.TranslateSubstring(column, arguments[0], null)),
-        [GetMethod(typeof(string), nameof(string.Substring), [typeof(int), typeof(int)])] = new(null, null, static (translator, column, arguments) => translator.TranslateSubstring(column, arguments[0], arguments[1])),
-        [GetMethod(typeof(string), nameof(string.ToLower), [])] = new(null, null, static (translator, column, _) => translator.TranslateStringFunction(SqliteUnicodeFunctionNames.LowerFunction, column)),
-        [GetMethod(typeof(string), nameof(string.ToUpper), [])] = new(null, null, static (translator, column, _) => translator.TranslateStringFunction(SqliteUnicodeFunctionNames.UpperFunction, column)),
-        [GetMethod(typeof(string), nameof(string.TrimEnd), [])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.RTrimFunction, column, arguments)),
         [GetMethod(typeof(string), nameof(string.TrimEnd), [typeof(char)])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.RTrimFunction, column, arguments)),
         [GetMethod(typeof(string), nameof(string.TrimEnd), [typeof(char[])])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.RTrimFunction, column, arguments)),
-        [GetMethod(typeof(string), nameof(string.Trim), [])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.TrimFunction, column, arguments)),
         [GetMethod(typeof(string), nameof(string.Trim), [typeof(char)])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.TrimFunction, column, arguments)),
         [GetMethod(typeof(string), nameof(string.Trim), [typeof(char[])])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.TrimFunction, column, arguments)),
-        [GetMethod(typeof(string), nameof(string.TrimStart), [])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.LTrimFunction, column, arguments)),
         [GetMethod(typeof(string), nameof(string.TrimStart), [typeof(char)])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.LTrimFunction, column, arguments)),
         [GetMethod(typeof(string), nameof(string.TrimStart), [typeof(char[])])] = new(null, null, static (translator, column, arguments) => translator.TranslateTrim(SqliteUnicodeFunctionNames.LTrimFunction, column, arguments)),
     }.ToFrozenDictionary();
@@ -99,17 +91,6 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// <inheritdoc/>
     public SqlExpression? Translate(SqlExpression? instance, MethodInfo method, IReadOnlyList<SqlExpression> arguments, IDiagnosticsLogger<DbLoggerCategory.Query> logger)
     {
-        // The marker added by SqliteNoCaseQueryExpressionInterceptor must always be translated (it isn't a real function), so its argument is
-        // returned unchanged unless it's a NOCASE expression without the collation already.
-        if (method == SqliteNoCaseQueryExpressionInterceptor.KeepCollationMethod)
-        {
-            SqlExpression expression = arguments[0];
-
-            return expression is not CollateExpression && IsNoCaseCollation(this.GetCollation(expression))
-                ? WithNoCaseCollation(expression)
-                : expression;
-        }
-
         if (Translations.TryGetValue(method, out MethodTranslation entry))
         {
             // Get the string being searched, either the argument at ColumnIndex (the match expression for EF.Functions.Like), or the instance
@@ -180,20 +161,6 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     private static bool IsNoCaseCollation(string? collation)
     {
         return string.Equals(collation, SqliteUnicodeFunctionNames.NoCaseCollation, StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>
-    /// Gives the string result of a nocase_* function the NOCASE collation.
-    /// </summary>
-    /// <param name="function">The function call.</param>
-    /// <returns><c>function COLLATE NOCASE</c>.</returns>
-    /// <remarks>
-    /// A SQLite function's result has no collation, so it compares as BINARY, but on SQL Server a function's result has its argument's collation.
-    /// The functions are only used on a NOCASE argument, so comparing the result, or calling another string method on it, ignores case as on SQL Server.
-    /// </remarks>
-    private static CollateExpression WithNoCaseCollation(SqlExpression function)
-    {
-        return new CollateExpression(function, SqliteUnicodeFunctionNames.NoCaseCollation);
     }
 
     /// <summary>
@@ -307,14 +274,13 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// <param name="newValue">The replacement.</param>
     /// <returns>The translation.</returns>
     /// <remarks>
-    /// <c>nocase_replace(x, a, b) COLLATE NOCASE</c>, the same shape as EF Core's own translation with replace, with the NOCASE collation
-    /// (see <see cref="WithNoCaseCollation"/>).
+    /// <c>nocase_replace(x, a, b)</c>, the same shape as EF Core's own translation with replace. As in SQLite, the result has no collation.
     /// </remarks>
-    private CollateExpression TranslateReplace(SqlExpression instance, SqlExpression oldValue, SqlExpression newValue)
+    private SqlExpression TranslateReplace(SqlExpression instance, SqlExpression oldValue, SqlExpression newValue)
     {
         RelationalTypeMapping? typeMapping = ExpressionExtensions.InferTypeMapping(instance, oldValue, newValue);
 
-        SqlExpression function = this._sqlExpressionFactory.Function(
+        return this._sqlExpressionFactory.Function(
             SqliteUnicodeFunctionNames.NoCaseReplaceFunction,
             [
                 this._sqlExpressionFactory.ApplyTypeMapping(instance, typeMapping),
@@ -325,8 +291,6 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
             argumentsPropagateNullability: [true, true, true],
             typeof(string),
             typeMapping);
-
-        return WithNoCaseCollation(function);
     }
 
     /// <summary>
@@ -347,110 +311,45 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     }
 
     /// <summary>
-    /// Translates <see cref="string.ToLower()"/> or <see cref="string.ToUpper()"/>, which EF Core translates to a SQLite function of the value alone.
+    /// Translates <see cref="string.Trim(char)"/>, <see cref="string.TrimStart(char)"/> or <see cref="string.TrimEnd(char)"/>, or one of their
+    /// overloads that take a <see cref="char"/> array.
     /// </summary>
-    /// <param name="functionName">The SQLite function: lower or upper (the Unicode replacements).</param>
-    /// <param name="instance">The string.</param>
-    /// <returns>The translation.</returns>
-    /// <remarks>
-    /// <c>function(x) COLLATE NOCASE</c>, EF Core's own translation with the NOCASE collation (see <see cref="WithNoCaseCollation"/>).
-    /// Case conversion doesn't depend on the collation, so the functions are the lower and upper replacements, as in EF Core's translation.
-    /// </remarks>
-    private CollateExpression TranslateStringFunction(string functionName, SqlExpression instance)
-    {
-        SqlExpression function = this._sqlExpressionFactory.Function(
-            functionName,
-            [instance],
-            nullable: true,
-            argumentsPropagateNullability: [true],
-            typeof(string),
-            instance.TypeMapping);
-
-        return WithNoCaseCollation(function);
-    }
-
-    /// <summary>
-    /// Translates <see cref="string.Substring(int)"/> or <see cref="string.Substring(int, int)"/>.
-    /// </summary>
-    /// <param name="instance">The string.</param>
-    /// <param name="startIndex">The zero-based start position.</param>
-    /// <param name="length">The length, or <see langword="null"/> for the rest of the string.</param>
-    /// <returns>The translation.</returns>
-    /// <remarks>
-    /// <c>substr(x, start + 1[, length]) COLLATE NOCASE</c>, EF Core's own translation with the NOCASE collation (see <see cref="WithNoCaseCollation"/>).
-    /// substr is SQLite's own.
-    /// </remarks>
-    private CollateExpression TranslateSubstring(SqlExpression instance, SqlExpression startIndex, SqlExpression? length)
-    {
-        List<SqlExpression> functionArguments = [instance, this._sqlExpressionFactory.Add(startIndex, this._sqlExpressionFactory.Constant(1))];
-
-        if (length is not null)
-        {
-            functionArguments.Add(length);
-        }
-
-        SqlExpression function = this._sqlExpressionFactory.Function(
-            SqliteUnicodeFunctionNames.SubstrFunction,
-            functionArguments,
-            nullable: true,
-            argumentsPropagateNullability: functionArguments.Select(_ => true),
-            typeof(string),
-            instance.TypeMapping);
-
-        return WithNoCaseCollation(function);
-    }
-
-    /// <summary>
-    /// Translates <see cref="string.Trim()"/>, <see cref="string.TrimStart()"/> or <see cref="string.TrimEnd()"/>, or one of their overloads
-    /// that take a <see cref="char"/> or a <see cref="char"/> array.
-    /// </summary>
-    /// <param name="functionName">SQLite's function: trim, ltrim or rtrim. With the characters, the nocase_* version of it is used.</param>
+    /// <param name="functionName">SQLite's function: trim, ltrim or rtrim. The nocase_* version of it is used.</param>
     /// <param name="instance">The string to trim.</param>
-    /// <param name="arguments">The method's arguments: none, or the characters to trim.</param>
+    /// <param name="arguments">The method's arguments: the characters to trim.</param>
     /// <returns>
     /// The translation, or <see langword="null"/> to use EF Core's own translation if the characters aren't a constant or a <see cref="char"/> variable.
     /// </returns>
     /// <remarks>
-    /// <c>trim(x) COLLATE NOCASE</c> with no characters, or <c>nocase_trim(x, 'chars') COLLATE NOCASE</c> with the characters as one string constant
-    /// or a <see cref="char"/> parameter (or ltrim / nocase_ltrim, rtrim / nocase_rtrim): the same shape as EF Core's own translation, with the NOCASE
-    /// collation (see <see cref="WithNoCaseCollation"/>).
+    /// <c>nocase_trim(x, 'chars')</c> with the characters as one string constant or a <see cref="char"/> parameter (or nocase_ltrim, nocase_rtrim):
+    /// the same shape as EF Core's own translation with trim. As in SQLite, the result has no collation. The methods without characters trim
+    /// white space, which has no case, so they're left to EF Core.
     /// </remarks>
-    private CollateExpression? TranslateTrim(string functionName, SqlExpression instance, IReadOnlyList<SqlExpression> arguments)
+    private SqlExpression? TranslateTrim(string functionName, SqlExpression instance, IReadOnlyList<SqlExpression> arguments)
     {
-        List<SqlExpression> functionArguments = [instance];
-
-        // With no characters it trims spaces, which have no case, so SQLite's own function is used, as in EF Core's translation.
-        // With characters, the nocase_* function is the built-in's name with the nocase_ prefix (as SqliteUnicodeFunctionNames defines them).
-        if (arguments.Count > 0)
+        // A char variable arrives as a parameter, which Microsoft.Data.Sqlite binds as text. EF Core can't send a char[] as a parameter,
+        // so a char[] variable is left to EF Core, which trims it on the client.
+        SqlExpression? characters = arguments[0] switch
         {
-            // A char variable arrives as a parameter, which Microsoft.Data.Sqlite binds as text. EF Core can't send a char[] as a parameter,
-            // so a char[] variable is left to EF Core, which trims it on the client.
-            SqlExpression? characters = arguments[0] switch
-            {
-                SqlConstantExpression { Value: char value } => this._sqlExpressionFactory.Constant(new string(value, 1), instance.TypeMapping),
-                SqlConstantExpression { Value: char[] { Length: > 0 } value } => this._sqlExpressionFactory.Constant(new string(value), instance.TypeMapping),
-                SqlParameterExpression parameter when parameter.Type == typeof(char) => this._sqlExpressionFactory.ApplyDefaultTypeMapping(parameter),
-                _ => null,
-            };
+            SqlConstantExpression { Value: char value } => this._sqlExpressionFactory.Constant(new string(value, 1), instance.TypeMapping),
+            SqlConstantExpression { Value: char[] { Length: > 0 } value } => this._sqlExpressionFactory.Constant(new string(value), instance.TypeMapping),
+            SqlParameterExpression parameter when parameter.Type == typeof(char) => this._sqlExpressionFactory.ApplyDefaultTypeMapping(parameter),
+            _ => null,
+        };
 
-            if (characters is null)
-            {
-                return null;
-            }
-
-            functionName = SqliteUnicodeFunctionNames.NoCasePrefix + functionName;
-            functionArguments.Add(characters);
+        if (characters is null)
+        {
+            return null;
         }
 
-        SqlExpression function = this._sqlExpressionFactory.Function(
-            functionName,
-            functionArguments,
+        // The nocase_* function is the built-in's name with the nocase_ prefix (as SqliteUnicodeFunctionNames defines them).
+        return this._sqlExpressionFactory.Function(
+            SqliteUnicodeFunctionNames.NoCasePrefix + functionName,
+            [instance, characters],
             nullable: true,
-            argumentsPropagateNullability: functionArguments.Select(_ => true),
+            argumentsPropagateNullability: [true, true],
             typeof(string),
             instance.TypeMapping);
-
-        return WithNoCaseCollation(function);
     }
 
     /// <summary>
@@ -506,31 +405,6 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     }
 
     /// <summary>
-    /// Gets the collation of an expression.
-    /// </summary>
-    /// <param name="expression">The expression.</param>
-    /// <returns>The collation, or <see langword="null"/> if it isn't known.</returns>
-    private string? GetCollation(SqlExpression expression)
-    {
-        // A concatenation (||), ?? (COALESCE) or conditional (CASE) takes the collation of its operands, and a scalar subquery
-        // (e.g. FirstOrDefault) or MIN / MAX takes the collation of the value it returns, as on SQL Server. MIN and MAX with more than one
-        // argument are SQLite's scalar functions, not the aggregates, so they're left out.
-        return expression switch
-        {
-            CollateExpression collateExpression => collateExpression.Collation,
-            ColumnExpression { Column: { } column } => this.GetCollation(column),
-            ScalarSubqueryExpression { Subquery.Projection: [{ Expression: { } projection }] } => this.GetCollation(projection),
-            SqlFunctionExpression { IsBuiltIn: true, Arguments: [{ } argument] } function
-                when string.Equals(function.Name, "MIN", StringComparison.OrdinalIgnoreCase) || string.Equals(function.Name, "MAX", StringComparison.OrdinalIgnoreCase)
-                => this.GetCollation(argument),
-            SqlBinaryExpression { OperatorType: ExpressionType.Add } binary when binary.Type == typeof(string) => this.GetCombinedCollation([binary.Left, binary.Right]),
-            SqlFunctionExpression { Name: "COALESCE", IsBuiltIn: true, Arguments: { } coalesceArguments } => this.GetCombinedCollation(coalesceArguments),
-            CaseExpression caseExpression => this.GetCombinedCollation([.. caseExpression.WhenClauses.Select(clause => clause.Result), caseExpression.ElseResult]),
-            _ => null,
-        };
-    }
-
-    /// <summary>
     /// Gets the collation of a column from the design-time model.
     /// </summary>
     /// <param name="column">The column.</param>
@@ -565,8 +439,7 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// <returns>The collation, or <see langword="null"/> if it's BINARY or isn't known.</returns>
     private string? GetMethodCollation(SqlExpression searched, SqlExpression? searchedFor)
     {
-        // An explicit collation (COLLATE, which the translator also gives to the results it marks NOCASE) comes first, the left-hand one before
-        // the right-hand one (https://sqlite.org/datatype3.html#collation).
+        // An explicit collation (COLLATE) comes first, the left-hand one before the right-hand one (https://sqlite.org/datatype3.html#collation).
         if (searched is CollateExpression searchedCollate)
         {
             return searchedCollate.Collation;
@@ -579,7 +452,8 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
 
         // Then the collation of a column, the left-hand one before the right-hand one. A column without a collation is BINARY, so it still
         // decides. So does a column whose collation can't be found (one EF Core reads from a subquery, or from raw SQL), which leaves
-        // EF Core's own translation. Anything else (a constant, a parameter or a function) has no collation.
+        // EF Core's own translation. Anything else (a constant, a parameter, a function, a concatenation, COALESCE, CASE or a subquery)
+        // has no collation.
         if (searched is ColumnExpression searchedColumn)
         {
             return searchedColumn.Column is null ? null : this.GetCollation(searchedColumn.Column);
@@ -591,39 +465,6 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Gets the collation of a concatenation, <c>??</c> or conditional expression from its operands.
-    /// </summary>
-    /// <param name="operands">The operands.</param>
-    /// <returns>
-    /// The collation of the operands with a known collation, or <see langword="null"/> if none has one, or if they have different collations.
-    /// </returns>
-    private string? GetCombinedCollation(IEnumerable<SqlExpression?> operands)
-    {
-        // Operands with no known collation (constants, parameters, columns without one) don't count. Different collations are left to SQLite's
-        // own rules (SQL Server raises a collation conflict error there).
-        string? result = null;
-
-        foreach (SqlExpression? operand in operands)
-        {
-            string? collation = operand is null ? null : this.GetCollation(operand);
-
-            if (collation is not null)
-            {
-                if (result is null)
-                {
-                    result = collation;
-                }
-                else if (!string.Equals(result, collation, StringComparison.OrdinalIgnoreCase))
-                {
-                    return null;
-                }
-            }
-        }
-
-        return result;
     }
 
     #endregion private methods
@@ -643,8 +484,8 @@ internal sealed class SqliteNoCaseTranslator : IMethodCallTranslator
     /// <see langword="null"/> if the method has none.
     /// </param>
     /// <param name="Translate">
-    /// The translation, which takes the translator, the string being searched and the method's arguments (one of them already found to have
-    /// the NOCASE collation), and returns the SQL, or <see langword="null"/> to use EF Core's own translation.
+    /// The translation, which takes the translator, the string being searched and the method's arguments (already found to use the NOCASE
+    /// collation, see <see cref="GetMethodCollation"/>), and returns the SQL, or <see langword="null"/> to use EF Core's own translation.
     /// </param>
     private readonly record struct MethodTranslation(int? ColumnIndex, int? ArgumentIndex, Func<SqliteNoCaseTranslator, SqlExpression, IReadOnlyList<SqlExpression>, SqlExpression?> Translate);
 

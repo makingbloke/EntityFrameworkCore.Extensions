@@ -605,8 +605,8 @@ public class SqliteNoCaseTranslatorTests
     }
 
     /// <summary>
-    /// Test the result of a string method on a NOCASE column keeps the NOCASE collation, so comparing it ignores case,
-    /// as it does on SQL Server (where a function's result has its argument's collation).
+    /// Test the result of a string method on a NOCASE column has no collation, as SQLite gives a function's result none, so comparing it is
+    /// case sensitive (unlike SQL Server, where a function's result has its argument's collation).
     /// </summary>
     /// <param name="method">
     /// The method: Replace (Replace("x", "y")), Trim, TrimStart or TrimEnd (with 'x'), TrimStartVariable (TrimStart with a char variable holding 'x'),
@@ -615,7 +615,7 @@ public class SqliteNoCaseTranslatorTests
     /// </param>
     /// <param name="value">The value stored in the database.</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    /// <remarks>The result is compared with "ÉcOlE", which only matches it ignoring case.</remarks>
+    /// <remarks>The result is compared with "ÉcOlE", which only matches it ignoring case, so no row matches.</remarks>
     [TestMethod]
     [SuppressMessage("Globalization", "CA1304:Specify CultureInfo", Justification = "EF Core translates ToLower() / ToUpper(), but not the overloads that take a culture.")]
     [SuppressMessage("Globalization", "CA1311:Specify a culture or use an invariant version", Justification = "EF Core translates ToLower() / ToUpper(), but not the overloads that take a culture.")]
@@ -632,7 +632,7 @@ public class SqliteNoCaseTranslatorTests
     [DataRow("SubstringLength", "xécolex", DisplayName = "CompareMethodResult Substring(int, int)")]
     [DataRow("ToLower", "ÉCOLE", DisplayName = "CompareMethodResult ToLower")]
     [DataRow("ToUpper", "école", DisplayName = "CompareMethodResult ToUpper")]
-    public async Task Translate_CompareMethodResult_IgnoresCase(string method, string value)
+    public async Task Translate_CompareMethodResult_IsCaseSensitive(string method, string value)
     {
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, value).ConfigureAwait(false);
@@ -661,13 +661,13 @@ public class SqliteNoCaseTranslatorTests
         int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
-        Assert.Contains($"COLLATE \"{SqliteUnicodeFunctionNames.NoCaseCollation}\"", sql, "Result doesn't have the NOCASE collation");
-        Assert.AreEqual(1, count, "Invalid count");
+        Assert.DoesNotContain("COLLATE", sql, "The result was given a collation");
+        Assert.AreEqual(0, count, "Invalid count");
     }
 
     /// <summary>
-    /// Test a string method called on the result of another string method on a NOCASE column also uses the nocase_* functions,
-    /// as the result keeps the NOCASE collation.
+    /// Test a string method called on the result of another string method on a NOCASE column keeps EF Core's own translation, and is case
+    /// sensitive, as the result has no collation in SQLite.
     /// </summary>
     /// <param name="method">
     /// The method: Replace (Replace("x", "y")), Trim, TrimStart or TrimEnd (with 'x'), TrimWhitespace, TrimStartWhitespace or TrimEndWhitespace
@@ -690,7 +690,7 @@ public class SqliteNoCaseTranslatorTests
     [SuppressMessage("Globalization", "CA1304:Specify CultureInfo", Justification = "EF Core translates ToLower() / ToUpper(), but not the overloads that take a culture.")]
     [SuppressMessage("Globalization", "CA1311:Specify a culture or use an invariant version", Justification = "EF Core translates ToLower() / ToUpper(), but not the overloads that take a culture.")]
     [SuppressMessage("Performance", "CA1862:Use the 'StringComparison' method overloads to perform case-insensitive string comparisons", Justification = "The test checks the translation of ToLower() / ToUpper(); EF Core doesn't translate Contains with a StringComparison.")]
-    public async Task Translate_MethodOnMethodResult_UsesNoCaseInstr(string method, string value)
+    public async Task Translate_MethodOnMethodResult_IsCaseSensitive(string method, string value)
     {
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, value).ConfigureAwait(false);
@@ -717,13 +717,13 @@ public class SqliteNoCaseTranslatorTests
         int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
-        Assert.Contains($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr not used");
-        Assert.AreEqual(1, count, "Invalid count");
+        Assert.DoesNotContain($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr used");
+        Assert.AreEqual(0, count, "Invalid count");
     }
 
     /// <summary>
-    /// Test the result of a concatenation, ?? or conditional expression on a NOCASE column keeps the NOCASE collation, so comparing it ignores case,
-    /// as it does on SQL Server.
+    /// Test the result of a concatenation, ?? or conditional expression on a NOCASE column has no collation, as in SQLite, so comparing it is
+    /// case sensitive (unlike SQL Server, where it has its operands' collation).
     /// </summary>
     /// <param name="expression">
     /// The expression: Concat (TestField + "X"), ConcatMethod (string.Concat(TestField, "X")), ConcatThree (TestField + "-" + TestField),
@@ -737,7 +737,7 @@ public class SqliteNoCaseTranslatorTests
     [DataRow("ConcatThree", "ÉcOlE-ÉCOLE", DisplayName = "CompareCombination + with three operands")]
     [DataRow("Conditional", "ÉcOlE", DisplayName = "CompareCombination Conditional")]
     [DataRow("Coalesce", "ÉcOlE", DisplayName = "CompareCombination ??")]
-    public async Task Translate_CompareCombination_IgnoresCase(string expression, string compareTo)
+    public async Task Translate_CompareCombination_IsCaseSensitive(string expression, string compareTo)
     {
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "école").ConfigureAwait(false);
@@ -748,14 +748,15 @@ public class SqliteNoCaseTranslatorTests
         int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
-        Assert.Contains($"COLLATE \"{SqliteUnicodeFunctionNames.NoCaseCollation}\"", sql, "Result doesn't have the NOCASE collation");
-        Assert.AreEqual(1, count, "Invalid count");
+        Assert.DoesNotContain("COLLATE", sql, "The result was given a collation");
+        Assert.AreEqual(0, count, "Invalid count");
     }
 
     /// <summary>
-    /// Test Contains on the result of a concatenation, ?? or conditional expression on a NOCASE column uses nocase_instr.
+    /// Test Contains on the result of a concatenation, ?? or conditional expression on a NOCASE column keeps EF Core's own translation, and is
+    /// case sensitive, as the result has no collation in SQLite.
     /// </summary>
-    /// <param name="expression">The expression (see <see cref="Translate_CompareCombination_IgnoresCase"/>).</param>
+    /// <param name="expression">The expression (see <see cref="Translate_CompareCombination_IsCaseSensitive"/>).</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow("Concat", DisplayName = "ContainsOnCombination +")]
@@ -763,7 +764,7 @@ public class SqliteNoCaseTranslatorTests
     [DataRow("ConcatThree", DisplayName = "ContainsOnCombination + with three operands")]
     [DataRow("Conditional", DisplayName = "ContainsOnCombination Conditional")]
     [DataRow("Coalesce", DisplayName = "ContainsOnCombination ??")]
-    public async Task Translate_ContainsOnCombination_UsesNoCaseInstr(string expression)
+    public async Task Translate_ContainsOnCombination_IsCaseSensitive(string expression)
     {
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "école").ConfigureAwait(false);
@@ -774,56 +775,38 @@ public class SqliteNoCaseTranslatorTests
         int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
-        Assert.Contains($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr not used");
-        Assert.AreEqual(1, count, "Invalid count");
+        Assert.DoesNotContain($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr used");
+        Assert.AreEqual(0, count, "Invalid count");
     }
 
     /// <summary>
-    /// Test a concatenation, ?? or conditional expression on a column without NOCASE is left as EF Core translates it, so comparing it is case sensitive.
+    /// Test the documented way to make a concatenation ignore case: give it the NOCASE collation with EF.Functions.Collate, which comparing it
+    /// and Contains on it then use.
     /// </summary>
-    /// <param name="expression">The expression (see <see cref="Translate_CompareCombination_IgnoresCase"/>).</param>
-    /// <param name="compareTo">The value to compare the result with, which only matches it ignoring case.</param>
+    /// <param name="contains"><see langword="true"/> to call Contains("ÉcOlE") on the result, <see langword="false"/> to compare it with "ÉcOlEx".</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
-    [DataRow("Concat", "ÉcOlEx", DisplayName = "CombinationWithoutNoCase +")]
-    [DataRow("ConcatMethod", "ÉcOlEx", DisplayName = "CombinationWithoutNoCase string.Concat")]
-    [DataRow("ConcatThree", "ÉcOlE-ÉCOLE", DisplayName = "CombinationWithoutNoCase + with three operands")]
-    [DataRow("Conditional", "ÉcOlE", DisplayName = "CombinationWithoutNoCase Conditional")]
-    [DataRow("Coalesce", "ÉcOlE", DisplayName = "CombinationWithoutNoCase ??")]
-    public async Task Translate_CombinationWithoutNoCase_IsUnchanged(string expression, string compareTo)
+    [DataRow(false, DisplayName = "CollateOnCombination Compare")]
+    [DataRow(true, DisplayName = "CollateOnCombination Contains")]
+    public async Task Translate_CollateOnCombination_IgnoresCase(bool contains)
     {
         // ARRANGE
-        using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: false, "école").ConfigureAwait(false);
-        IQueryable<TestTable1> query = GetCombinationQuery(context.TestTable1, expression, compareTo, contains: false);
+        using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "école").ConfigureAwait(false);
+        IQueryable<TestTable1> query = contains
+            ? context.TestTable1.Where(e => EF.Functions.Collate(e.TestField + "X", SqliteUnicodeFunctionNames.NoCaseCollation).Contains("ÉcOlE"))
+            : context.TestTable1.Where(e => EF.Functions.Collate(e.TestField + "X", SqliteUnicodeFunctionNames.NoCaseCollation) == "ÉcOlEx");
 
         // ACT
         string sql = query.ToQueryString();
         int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
-        Assert.DoesNotContain("COLLATE", sql, "Unexpected collation");
-        Assert.AreEqual(0, count, "Invalid count");
-    }
+        if (contains)
+        {
+            Assert.Contains($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr not used");
+        }
 
-    /// <summary>
-    /// Test a concatenation EF Core can't translate in the final projection still works (EF Core evaluates it on the client), as it does
-    /// without UseSqliteNoCaseReplacement.
-    /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    [TestMethod]
-    public async Task Translate_ClientEvaluatedConcatenation_StillWorks()
-    {
-        // ARRANGE
-        using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "école").ConfigureAwait(false);
-        IQueryable<string> query = context.TestTable1.Select(e => e.TestField + FormatId(e.Id));
-
-        // ACT
-        string sql = query.ToQueryString();
-        string result = await query.SingleAsync(this._testContext.CancellationToken).ConfigureAwait(false);
-
-        // ASSERT
-        Assert.DoesNotContain("COLLATE", sql, "The concatenation was translated");
-        Assert.AreEqual("école001", result, "Invalid result");
+        Assert.AreEqual(1, count, "Invalid count");
     }
 
     /// <summary>
@@ -859,7 +842,8 @@ public class SqliteNoCaseTranslatorTests
 
     /// <summary>
     /// Test Contains on a NOCASE column's value returned by a subquery (First, FirstOrDefault, Single, SingleOrDefault, Last, LastOrDefault,
-    /// ElementAt, ElementAtOrDefault, Max or Min) uses the nocase_* functions.
+    /// ElementAt, ElementAtOrDefault, Max or Min) keeps EF Core's own translation, and is case sensitive, as SQLite gives a subquery's value
+    /// no collation.
     /// </summary>
     /// <param name="method">The method returning the value (see <see cref="GetSubqueryQuery"/>).</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -874,7 +858,7 @@ public class SqliteNoCaseTranslatorTests
     [DataRow("ElementAtOrDefault", DisplayName = "ContainsOnSubqueryValue ElementAtOrDefault")]
     [DataRow("Max", DisplayName = "ContainsOnSubqueryValue Max")]
     [DataRow("Min", DisplayName = "ContainsOnSubqueryValue Min")]
-    public async Task Translate_ContainsOnSubqueryValue_UsesNoCaseInstr(string method)
+    public async Task Translate_ContainsOnSubqueryValue_IsCaseSensitive(string method)
     {
         // ARRANGE
         using Context context = await this.OpenNavigationDatabaseAsync().ConfigureAwait(false);
@@ -885,14 +869,14 @@ public class SqliteNoCaseTranslatorTests
         int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
-        Assert.Contains($"{SqliteUnicodeFunctionNames.NoCaseInstrFunction}(", sql, "nocase_instr not used");
-        Assert.AreEqual(1, count, "Invalid count");
+        Assert.DoesNotContain(SqliteUnicodeFunctionNames.NoCasePrefix, sql, "nocase_* function used");
+        Assert.AreEqual(0, count, "Invalid count");
     }
 
     /// <summary>
     /// Test comparing a NOCASE column's value returned by a subquery (First, FirstOrDefault, Single, SingleOrDefault, Last, LastOrDefault,
-    /// ElementAt, ElementAtOrDefault, Max or Min) ignores case, as on SQL Server, where the value keeps the column's collation. SQLite gives a
-    /// subquery's value no collation, so it's given NOCASE explicitly.
+    /// ElementAt, ElementAtOrDefault, Max or Min) is case sensitive, as SQLite gives a subquery's value no collation (unlike SQL Server,
+    /// where the value keeps the column's collation).
     /// </summary>
     /// <param name="method">The method returning the value (see <see cref="GetSubqueryQuery"/>).</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
@@ -907,7 +891,7 @@ public class SqliteNoCaseTranslatorTests
     [DataRow("ElementAtOrDefault", DisplayName = "CompareSubqueryValue ElementAtOrDefault")]
     [DataRow("Max", DisplayName = "CompareSubqueryValue Max")]
     [DataRow("Min", DisplayName = "CompareSubqueryValue Min")]
-    public async Task Translate_CompareSubqueryValue_IgnoresCase(string method)
+    public async Task Translate_CompareSubqueryValue_IsCaseSensitive(string method)
     {
         // ARRANGE
         using Context context = await this.OpenNavigationDatabaseAsync().ConfigureAwait(false);
@@ -918,77 +902,13 @@ public class SqliteNoCaseTranslatorTests
         int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
-        Assert.Contains(@"COLLATE ""NOCASE""", sql, "The subquery's value wasn't given the NOCASE collation");
-        Assert.AreEqual(1, count, "Invalid count");
+        Assert.DoesNotContain("COLLATE", sql, "The subquery's value was given a collation");
+        Assert.AreEqual(0, count, "Invalid count");
     }
 
     /// <summary>
-    /// Test Contains on, and comparing, a value returned by a subquery from a column without NOCASE keeps EF Core's translation, and is
-    /// case sensitive.
-    /// </summary>
-    /// <param name="method">The method returning the value (see <see cref="GetSubqueryQuery"/>).</param>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    [TestMethod]
-    [DataRow("FirstOrDefault", DisplayName = "SubqueryValueWithoutNoCase FirstOrDefault")]
-    [DataRow("Max", DisplayName = "SubqueryValueWithoutNoCase Max")]
-    [DataRow("Min", DisplayName = "SubqueryValueWithoutNoCase Min")]
-    public async Task Translate_SubqueryValueWithoutNoCase_IsUnchanged(string method)
-    {
-        // ARRANGE
-        using Context context = await this.OpenNavigationDatabaseAsync(useCaseInsensitiveCollation: false).ConfigureAwait(false);
-        IQueryable<NavigationParent> containsQuery = GetSubqueryQuery(context.Set<NavigationParent>(), method, "école", contains: true);
-        IQueryable<NavigationParent> compareQuery = GetSubqueryQuery(context.Set<NavigationParent>(), method, "child école", contains: false);
-
-        // ACT
-        string containsSql = containsQuery.ToQueryString();
-        string compareSql = compareQuery.ToQueryString();
-        int containsCount = await containsQuery.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
-        int compareCount = await compareQuery.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
-
-        // ASSERT
-        Assert.DoesNotContain(SqliteUnicodeFunctionNames.NoCasePrefix, containsSql, "nocase_* function used");
-        Assert.DoesNotContain("COLLATE", compareSql, "A collation was added");
-        Assert.AreEqual(0, containsCount, "Invalid Contains count");
-        Assert.AreEqual(0, compareCount, "Invalid compare count");
-    }
-
-    /// <summary>
-    /// Test a query whose own last operator returns a string (MaxAsync, FirstOrDefaultAsync), and a subquery's value in the final projection,
-    /// still work. The query's own last operator returns the query's result, not a subquery's, so it isn't given the NOCASE collation.
-    /// </summary>
-    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
-    [TestMethod]
-    public async Task Translate_StringResultOperator_StillWorks()
-    {
-        // ARRANGE
-        using Context context = await this.OpenNavigationDatabaseAsync().ConfigureAwait(false);
-
-        // ACT
-        string? max = await context.Set<NavigationChild>()
-            .MaxAsync(c => c.Name, this._testContext.CancellationToken)
-            .ConfigureAwait(false);
-
-        string? first = await context.Set<NavigationChild>()
-            .OrderBy(c => c.Id)
-            .Select(c => c.Name)
-            .FirstOrDefaultAsync(this._testContext.CancellationToken)
-            .ConfigureAwait(false);
-
-        List<string?> projected = await context.Set<NavigationParent>()
-            .Select(p => p.Children.Max(c => c.Name))
-            .ToListAsync(this._testContext.CancellationToken)
-            .ConfigureAwait(false);
-
-        // ASSERT
-        Assert.AreEqual("Child ÉCOLE", max, "Invalid MaxAsync result");
-        Assert.AreEqual("Child ÉCOLE", first, "Invalid FirstOrDefaultAsync result");
-        Assert.HasCount(1, projected, "Invalid projection count");
-        Assert.AreEqual("Child ÉCOLE", projected[0], "Invalid projection result");
-    }
-
-    /// <summary>
-    /// Test the documented workaround for a computed NOCASE value read from a subquery (a GroupBy key or a Union): its collation can't be seen
-    /// there, so EF.Functions.Collate gives it NOCASE where the method is called, which uses the nocase_* functions.
+    /// Test the documented way to make a value computed in a subquery (a GroupBy key or a Union) ignore case: EF.Functions.Collate gives it
+    /// NOCASE where the method is called, which uses the nocase_* functions.
     /// </summary>
     /// <param name="source">Where the value comes from (see <see cref="GetComputedSubqueryQuery"/>).</param>
     /// <param name="expectedCount">The expected number of matching values.</param>
@@ -1013,15 +933,15 @@ public class SqliteNoCaseTranslatorTests
     }
 
     /// <summary>
-    /// Test comparing a computed NOCASE value read from a subquery (a GroupBy key or a Union) ignores case, as SQLite keeps the COLLATE NOCASE
-    /// the value is given inside the subquery.
+    /// Test comparing a value computed from a NOCASE column in a subquery (a GroupBy key or a Union) is case sensitive, as SQLite gives a
+    /// computed value no collation.
     /// </summary>
     /// <param name="source">Where the value comes from (see <see cref="GetComputedSubqueryQuery"/>).</param>
     /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
     [TestMethod]
     [DataRow("GroupByKey", DisplayName = "CompareComputedValueFromSubquery GroupBy key")]
     [DataRow("Union", DisplayName = "CompareComputedValueFromSubquery Union")]
-    public async Task Translate_CompareComputedValueFromSubquery_IgnoresCase(string source)
+    public async Task Translate_CompareComputedValueFromSubquery_IsCaseSensitive(string source)
     {
         // ARRANGE
         using Context context = await this.OpenDatabaseAsync(useNoCaseReplacement: true, useCaseInsensitiveCollation: true, "Body ÉCOLE").ConfigureAwait(false);
@@ -1029,25 +949,17 @@ public class SqliteNoCaseTranslatorTests
             .Where(value => value == "BODY ÉCOLE!");
 
         // ACT
+        string sql = query.ToQueryString();
         int count = await query.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
-        Assert.AreEqual(1, count, "Invalid count");
+        Assert.DoesNotContain("COLLATE", sql, "The value was given a collation");
+        Assert.AreEqual(0, count, "Invalid count");
     }
 
     #endregion Translate tests
 
     #region private methods
-
-    /// <summary>
-    /// Formats an Id as three digits. A normal .NET method, which EF Core can't translate, so it evaluates it on the client.
-    /// </summary>
-    /// <param name="id">The Id.</param>
-    /// <returns>The formatted Id.</returns>
-    private static string FormatId(long id)
-    {
-        return id.ToString("D3", CultureInfo.InvariantCulture);
-    }
 
     /// <summary>
     /// Gets a query that calls a string method on a constant or parameter, with TestTable1.TestField as the string searched for.
@@ -1081,7 +993,7 @@ public class SqliteNoCaseTranslatorTests
     /// Gets a query that compares, or calls Contains on, a concatenation, ?? or conditional expression on TestTable1.TestField.
     /// </summary>
     /// <param name="table">The table.</param>
-    /// <param name="expression">The expression (see <see cref="Translate_CompareCombination_IgnoresCase"/>).</param>
+    /// <param name="expression">The expression (see <see cref="Translate_CompareCombination_IsCaseSensitive"/>).</param>
     /// <param name="value">The value to compare the expression with, or to search for.</param>
     /// <param name="contains"><see langword="true"/> to call Contains(value) on the expression, <see langword="false"/> to compare it with value.</param>
     /// <returns>The query.</returns>

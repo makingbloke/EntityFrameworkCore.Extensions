@@ -17,16 +17,9 @@ Checked and found fine, so these don't need looking at again:
 
 #### Bugs
 
-48. **With `UseSqliteNoCaseReplacement`, a global query filter loses NOCASE for `??`, concatenations, conditionals and subquery values** (medium, reproduced).
-    * **Why:** EF Core adds `HasQueryFilter` filters during navigation expansion, after `SqliteNoCaseQueryExpressionInterceptor.QueryCompilationStarting` has run, so they're never wrapped in `KeepCollation`. String methods in a filter are still translated.
-    * **Example:** `HasQueryFilter(e => (e.Other ?? "x") == "ABC")` with `Other` NOCASE and holding `"abc"` gives `WHERE COALESCE("i"."Other", 'x') = 'ABC'` and a count of 0; the same `Where` gives 1, as does SQL Server.
-    * **Fix:** at least document it on `UseSqliteNoCaseReplacement` (workaround `EF.Functions.Collate(..., "NOCASE")`) and add a test; a full fix would wrap the expressions after navigation expansion (e.g. a query translation preprocessor).
 52. **`"ABC".IndexOf(e.Grade, 1)` on a NOCASE char column throws a `FormatException`** (low, reproduced).
-    * **Why:** `TranslateIndexOfWithStartIndex` (`SqliteNoCaseTranslator.cs:253-264`) infers the char column's type mapping for the string constant in `substr` ("String must be exactly one character long"). EF Core's own translation runs. It matters now that `UseCaseInsensitiveCollation` puts NOCASE on char properties.
+    * **Why:** `TranslateIndexOfWithStartIndex` (`SqliteNoCaseTranslator.cs:218-236`) infers the char column's type mapping for the string constant in `substr` ("String must be exactly one character long"). EF Core's own translation runs. It matters now that `UseCaseInsensitiveCollation` puts NOCASE on char properties.
     * **Fix:** leave a char argument out when inferring the type mapping (`InferTypeMapping(instance, search.Type == typeof(char) ? null : search)`), as `ApplyArgumentTypeMapping` already does; the same is safe in `NoCaseInstr`, `BoolFunction` and `TranslateReplace`.
-53. **`Trim(new char[0])` on a NOCASE column loses NOCASE, unlike `Trim()`** (low, reproduced).
-    * **Why:** `TranslateTrim` only accepts a non-empty `char[]` (line 431), so an empty one, which means "trim white space" in .NET, falls through to EF Core's `trim(x)` without `COLLATE NOCASE`: `e.Name.Trim(new char[0]) == "BODY ÉCOLE"` gives 0, `Trim()` gives 1.
-    * **Fix:** treat an empty `char[]` constant like no arguments.
 
 #### Documentation
 
@@ -35,25 +28,25 @@ Checked and found fine, so these don't need looking at again:
     * Line 90: `UseCaseInsensitiveCollation` now puts NOCASE on every property stored as text (string, char, or value-converted to string), including complex type properties but not JSON ones, that has no collation yet, not "every string property".
     * `NavigationParent` / `NavigationChild` are said to be added to the model only in the `SqliteNoCaseTranslatorTests` ones; `ExecuteDeleteGetRowsTests.cs:166` and `TableHintsTests.cs:736` add them too.
 57. **The 7.0.0.0 ChangeLog has entries for bugs that only existed during this release** (medium, read against 6.0.0.16, 2bdec06).
-    * Line 82 (`WITH ... INSERT ... SELECT` run twice): 6.0.0.16 threw before running anything; delete it (line 66 already covers non-SELECT SQL).
-    * Line 83 (`;WITH` threw "The SQL must contain a single statement"): that message didn't exist in 6.0.0.16; delete it, or fold `;WITH` into line 66.
-    * Line 93 (`EF.Functions.Like` allocating 270 KB a row): 6.0.0.16 had no `nocase_like`; delete it.
-    * Line 61: the `lower` / `upper` and "no such function: nocase_instr" clauses describe 7.0.0.0 only functions; reduce it to `NOCASE` only ignoring the case of ASCII letters.
-    * Line 86: the two sentences about the upserts' `HoldLock` / `UpdLock` hints describe hints added in 7.0.0.0 (line 15); remove them.
-    * Line 66: "Queries with a column that has no name ... can be paged on SQL Server too" describes a change to a change (6.0.0.16 didn't wrap the query); remove it.
+    * Line 80 (`WITH ... INSERT ... SELECT` run twice): 6.0.0.16 threw before running anything; delete it (line 64 already covers non-SELECT SQL).
+    * Line 81 (`;WITH` threw "The SQL must contain a single statement"): that message didn't exist in 6.0.0.16; delete it, or fold `;WITH` into line 64.
+    * Line 91 (`EF.Functions.Like` allocating 270 KB a row): 6.0.0.16 had no `nocase_like`; delete it.
+    * Line 59: the `lower` / `upper` and "no such function: nocase_instr" clauses describe 7.0.0.0 only functions; reduce it to `NOCASE` only ignoring the case of ASCII letters.
+    * Line 84: the two sentences about the upserts' `HoldLock` / `UpdLock` hints describe hints added in 7.0.0.0 (line 15); remove them.
+    * Line 64: "Queries with a column that has no name ... can be paged on SQL Server too" describes a change to a change (6.0.0.16 didn't wrap the query); remove it.
 58. **Four ChangeLog breaking changes aren't marked** (medium, read).
-    * Line 58: with a retrying execution strategy, `ExecuteScalarAsync`, `ExecuteInsertAsync` and `ExecutePagedQueryAsync` inside a `BeginTransaction` transaction now throw an `InvalidOperationException`; this worked in 6.0.0.16. Make it its own ** Breaking Change ** entry.
-    * Line 66: SQL that isn't a SELECT used to throw an `InvalidOperationException` ("Unable to split query"); it now throws a `NotSupportedException` (or an `ArgumentException` for malformed SQL). Mark it, as line 94 is for `GetDelimitedIdentifier`.
-    * Line 66: on SQL Server, `ExecutePagedQueryAsync` with `*` or `table.*` in the select list and a column with no name (e.g. `SELECT *, COUNT(*) OVER () FROM T`) now fails with Msg 8155, as the count query selects from the query and can't name its columns; 6.0.0.16 replaced the select list with `COUNT(*)`, so it worked. Give every other column a name (documented on `ExecutePagedQueryAsync`).
-    * Line 99: `ExecuteUpsertGetCountAsync` on an entity type that EF Core reads from more than one table (TPT, or a TPC type with derived types) now throws a `NotSupportedException` even when a row matches; it used to update the row, and only failed when it had to insert. Split it out of the inheritance entry as its own ** Breaking Change ** entry.
+    * Line 56: with a retrying execution strategy, `ExecuteScalarAsync`, `ExecuteInsertAsync` and `ExecutePagedQueryAsync` inside a `BeginTransaction` transaction now throw an `InvalidOperationException`; this worked in 6.0.0.16. Make it its own ** Breaking Change ** entry.
+    * Line 64: SQL that isn't a SELECT used to throw an `InvalidOperationException` ("Unable to split query"); it now throws a `NotSupportedException` (or an `ArgumentException` for malformed SQL). Mark it, as line 92 is for `GetDelimitedIdentifier`.
+    * Line 64: on SQL Server, `ExecutePagedQueryAsync` with `*` or `table.*` in the select list and a column with no name (e.g. `SELECT *, COUNT(*) OVER () FROM T`) now fails with Msg 8155, as the count query selects from the query and can't name its columns; 6.0.0.16 replaced the select list with `COUNT(*)`, so it worked. Give every other column a name (documented on `ExecutePagedQueryAsync`).
+    * Line 97: `ExecuteUpsertGetCountAsync` on an entity type that EF Core reads from more than one table (TPT, or a TPC type with derived types) now throws a `NotSupportedException` even when a row matches; it used to update the row, and only failed when it had to insert. Split it out of the inheritance entry as its own ** Breaking Change ** entry.
 59. **Other ChangeLog fixes** (low, read).
     * `** Breaking Change **` has spaces inside the asterisks, so it doesn't render bold (25 places in 7.0.0.0 and one in 6.0.0.13); older entries use `**Breaking Change**`.
-    * Line 69 ("The `Match` function now tells EF Core that a NULL search text gives a NULL result") describes the implementation; give the symptom or drop it.
+    * Line 67 ("The `Match` function now tells EF Core that a NULL search text gives a NULL result") describes the implementation; give the symptom or drop it.
     * Line 25 says `REINDEX`; everywhere else says `REINDEX NOCASE`.
-    * Line 106: "UTF8" → "UTF-8".
+    * Line 104: "UTF8" → "UTF-8".
 60. **XML docs that are missing something or wrong** (medium-low, read).
     * The `FreeTextSearch` overloads and `Match` only document the `InvalidOperationException` for calling them directly. When the query is translated they also throw if `propertyReference` isn't a property mapped to a column, if `useStemming` / `languageTerm` isn't a constant or variable, or (SQLite, `useStemming: true`) if the column's table has no stemming table or more than one.
-    * `UseSqliteNoCaseReplacement(DbContextOptionsBuilder)`: the remarks don't say a connection that isn't a `SqliteConnection` (e.g. a profiling wrapper) throws an `InvalidOperationException` on its first command, or that a NOCASE value returned by `First` / `FirstOrDefault` / `Single...` / `Last...` / `ElementAt...` / `Min` / `Max` inside a query keeps NOCASE. Bullet 4 and the `KeepCollation` `<returns>` say "a NOCASE operand"; the code needs every operand with a known collation to be NOCASE.
+    * `UseSqliteNoCaseReplacement(DbContextOptionsBuilder)`: the remarks don't say a connection that isn't a `SqliteConnection` (e.g. a profiling wrapper) throws an `InvalidOperationException` on its first command.
     * `WithTableHints` `<returns>` (`TableHintExtensions.cs:54`): "An instance of the TSource with the table hints applied" → "The query, with the table hints added (unchanged on SQLite or a non-relational provider)."
     * `ExecutePagedQueryAsync` (`ExecuteExtensions.cs:142/170`): the `NotSupportedException` list leaves out `FOR BROWSE`, which is also rejected.
 61. **ReadMe fixes** (low, read).
@@ -63,7 +56,6 @@ Checked and found fine, so these don't need looking at again:
     * `ExecuteUpdateState.cs:64`: "SqlQueryRaw" → "FromSqlRaw", and missing "to" ("Escape any curly braces, to stop FromSqlRaw treating them as parameter placeholders."); line 58 summary "Set the Query Result." → "Set the captured SQL and parameters."
     * `ExecuteUpdateInterceptor.cs:13` and `:32`: only the GetRows methods and `ExecuteInsertGetRowAsync` are captured, not "ExecuteDelete / ExecuteInsert and ExecuteUpdate"; "while a ...GetRows method is running" → "while a GetRows / GetRow method is running".
     * `SqliteUnicodeMethods.IsLikeEndMatch` (lines 540-541): "IsPrefix never matches a literal of ignorable characters only" is wrong (it matches with a length of 0; the result is still right, as the compare at the end of the value catches it).
-    * `SqliteNoCaseTranslator` `MethodTranslation`'s `Translate` param (lines 646-647): "one of them already found to have the NOCASE collation" no longer matches `GetMethodCollation`.
 63. **Library typos** (low, read).
     * `SqlServerCustomQueryGenerator.cs:417`: "The action to perform on each action." → "...on each item."
     * `TableHintsBuilder.cs:137`: "...the same name and schema so, ensure we only add hints once." → "...the same name and schema, so ensure we only add hints once."; line 119: "Null table hints values" → "Null table hint values".
@@ -74,7 +66,7 @@ Checked and found fine, so these don't need looking at again:
     * `UniqueConstraintExtensions.cs:36`: "is a unique constraint violation else, false" → "is, or contains, a unique constraint violation; otherwise, false".
     * `GetDbContextExtensions.cs:58`: `cref="IQueryable{TSource}"` → `cref="IQueryable"` (the parameter isn't generic); `PagedQueryResult.cs:17`: `PagedQueryResult{Source}` → `{TSource}`.
     * `SqliteFreeTextSearchTranslator.cs:48`: "...has no stemming table set." → "...has no stemming table set, or more than one."
-    * `SqlServerFreeTextSearchTranslator.cs:15` and its plugin (line 10): "SqlServer" → "SQL Server"; `SqliteNoCaseTranslator.cs:541`: "Linq" → "LINQ".
+    * `SqlServerFreeTextSearchTranslator.cs:15` and its plugin (line 10): "SqlServer" → "SQL Server"; `SqliteNoCaseTranslator.cs:415`: "Linq" → "LINQ".
 
 #### Tests
 
@@ -88,14 +80,13 @@ Checked and found fine, so these don't need looking at again:
     * `ExecuteUpdateStateTests.cs:202` (`ServiceRegistration_NoUseExecuteUpdateExtensions_HasNoState`, only resolves a service), `TableHintsTests.cs:234` (`WithTableHints_Sqlite_LeavesQueryUnchanged`, only `ToQueryString`) and `CreateGuidTests.cs:68` (`CreateGuid_SingleCall_ReturnsValidGuid`, only reads the provider name).
     * **Fix:** `new Context(databaseType, DatabaseUtils.GetDummyConnectionString(databaseType))`.
 67. **Tests that can't fail, or check too little** (low, read).
-    * `Translate_NoUseSqliteNoCaseReplacement_TranslatesNothing`: the ToLower / ToUpper rows (`SqliteNoCaseTranslatorTests.cs:220-221`) only assert no `nocase_`, which the translated SQL (`lower(...) COLLATE "NOCASE"`) never has; also assert no `COLLATE`.
+    * `Translate_NoUseSqliteNoCaseReplacement_TranslatesNothing`: the ToLower / ToUpper rows (`SqliteNoCaseTranslatorTests.cs:220-221`) can't fail, as the library no longer translates ToLower / ToUpper (EF Core's `lower` / `upper` are used, with or without the replacement); remove them.
     * `ExecuteUpsertGetRowsTests.cs:137-145` and `192-200` (existing rows): add `Assert.HasCount(count, rows, ...)`.
     * `ExecuteInsertAsync_InsertSelectInsertsNothing_ReturnsDefault` (`ExecuteInsertRawSqlTests.cs:269-287`, SQLite row) relies on connection pooling; open the connection first, as `SqliteInsertIgnored` does.
     * `ExecuteInsertGetRowTests.cs:425-426, 444`: the remark about turning the query filter off and the `.IgnoreQueryFilters()` are now redundant, as the inserts ignore query filters themselves.
 68. **Missing tests** (low, read).
     * NOCASE ignores trailing spaces (`'abc'` = `'ABC '`), which matters for unique indexes; add a row (e.g. to `UseSqliteNoCaseReplacement_UniqueIndex_RejectsExpandedDuplicate`, renamed).
     * `SqliteNoCaseFunctionsTests.ExecuteSqlAsync`'s `useNoCaseReplacement` parameter (line 703) is always `true`; remove it, or add the built-in case it was meant for.
-    * Tests for item 48.
 69. **DisplayNames that don't follow the convention** (low, read).
     * The `..._TptOrTpcInheritance_ThrowsNotSupportedException` rows (`ExecuteDeleteGetRowsTests.cs:618-621`, `ExecuteInsertGetRowTests.cs:509-512`, `ExecuteUpdateGetRowsTests.cs:568-571`, `ExecuteUpsertGetRowsTests.cs:812-815`) are `"TPT sqlite"` / `"TPC sqlite"`, not starting with the scenario: `$"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT"`.
 70. **Test comments out of date, and typos** (low, read).
@@ -105,7 +96,7 @@ Checked and found fine, so these don't need looking at again:
     * `TableHintsTests.cs`: "SqlServerTableHint" → "SqlServerTableHints" at 940, 957, 970, 995, 1013, 1031, 1045, 1070, 1085 and the `<returns>` cref at 1110; line 1015 "The index values (names)." → "The index column names."
     * `ExecuteUpsertGetCountTests.cs:68`, `ExecuteUpsertGetRowsTests.cs:69`: "UpsertSettersBuilder" → "UpdateSettersBuilder".
     * The upsert test summaries ("Test ExecuteUpsertGet...Async update records with..." / "insert record with...", `ExecuteUpsertGetCountTests.cs:98, 151, 209, 253, 941`, `ExecuteUpsertGetRowsTests.cs:99, 149, 204, 241, 333, 376, 1073`) don't read as sentences: "...Async updating records with..." / "...Async inserting a record with...".
-    * `SqliteNoCaseTranslatorTests.cs`: lines 1273-1274 and 1292-1293 say the names are upper case, but only their last word is ("Parent ÉCOLE"); the `expected` param at 57, 132 and 407 leaves out the projected methods (", otherwise the method's result").
+    * `SqliteNoCaseTranslatorTests.cs`: lines 1185-1186 and 1204-1205 say the names are upper case, but only their last word is ("Parent ÉCOLE"); the `expected` param at 57, 132 and 407 leaves out the projected methods (", otherwise the method's result").
     * `Model\FreeTextSearch\UnsharedFreeText.cs:12`: the summary starts "Free Text Entity"; every other model class gives its own name.
     * `Data\DatabaseUtils.cs:411`: "...to update the full text catalog otherwise when we query the entry just written will not be found." → "...to update the full text catalog, otherwise the entry just written won't be found when it's queried."
     * `CaseInsensitivityTests.cs:152`: "built in" → "built-in"; `FreeTextSearchFunctionTests.cs:192`: "non existent" → "non-existent"; `UnsupportedDatabaseTypeExceptionTests.cs:33`: "(string ParamName, Exception InnerException)" → "(string paramName, Exception innerException)".
