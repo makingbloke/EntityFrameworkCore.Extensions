@@ -513,7 +513,7 @@ internal abstract class SqlDialect
 
         while (true)
         {
-            bool atEnd = i == queryEndIndex || (tokens[i].Depth == 0 && IsSelectListEnd(tokens[i]));
+            bool atEnd = i == queryEndIndex || (tokens[i].Depth == 0 && IsSelectListEnd(tokens, i, queryEndIndex));
 
             if (atEnd || (tokens[i].Depth == 0 && tokens[i].Type == SqlTokenType.Symbol && tokens[i].Text == ","))
             {
@@ -537,14 +537,34 @@ internal abstract class SqlDialect
     }
 
     /// <summary>
-    /// Check if a token is a keyword that ends a select list.
+    /// Check if a top level token starts the clause that ends a select list.
     /// </summary>
-    /// <param name="token">The token.</param>
-    /// <returns><see langword="true"/> if it is, otherwise <see langword="false"/>.</returns>
-    private static bool IsSelectListEnd(SqlToken token)
+    /// <param name="tokens">The tokens.</param>
+    /// <param name="index">The index of the token.</param>
+    /// <param name="queryEndIndex">The index of the first token after the main query.</param>
+    /// <returns><see langword="true"/> if it does, otherwise <see langword="false"/>.</returns>
+    private static bool IsSelectListEnd(IReadOnlyList<SqlToken> tokens, int index, int queryEndIndex)
     {
-        return token.IsWord("FROM") || token.IsWord("INTO") || token.IsWord("WHERE") || token.IsWord("GROUP") || token.IsWord("HAVING")
-            || token.IsWord("WINDOW") || token.IsWord("UNION") || token.IsWord("INTERSECT") || token.IsWord("EXCEPT");
+        SqlToken token = tokens[index];
+
+        // GROUP and WINDOW can also be at the top level of a column: WITHIN GROUP (ORDER BY ...) after STRING_AGG, PERCENTILE_CONT etc.,
+        // and a column or alias called Window (not a reserved word in SQL Server). So they only end the list as GROUP BY and as the
+        // WINDOW clause (WINDOW name AS (...)).
+        if (token.IsWord("GROUP"))
+        {
+            return index + 1 < queryEndIndex && tokens[index + 1].IsWord("BY");
+        }
+
+        if (token.IsWord("WINDOW"))
+        {
+            return index + 3 < queryEndIndex
+                && tokens[index + 1].Type is SqlTokenType.Word or SqlTokenType.QuotedIdentifier
+                && tokens[index + 2].IsWord("AS")
+                && tokens[index + 3].Type == SqlTokenType.OpenBracket;
+        }
+
+        return token.IsWord("FROM") || token.IsWord("INTO") || token.IsWord("WHERE") || token.IsWord("HAVING")
+            || token.IsWord("UNION") || token.IsWord("INTERSECT") || token.IsWord("EXCEPT");
     }
 
     /// <summary>

@@ -627,18 +627,19 @@ public class ExecutePagedQueryTests
     /// can't read a result with them (an ArgumentException), on either database, so the query can't be paged whatever the SQL.
     /// </remarks>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} GROUP BY with COUNT(*)")]
-    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} GROUP BY with COUNT(*)")]
-    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} GROUP BY with COUNT(*) and ORDER BY")]
-    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} GROUP BY with COUNT(*) and ORDER BY")]
-    [DataRow(DatabaseTypes.Sqlite, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1", 3L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} DISTINCT")]
-    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1", 3L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} DISTINCT")]
-    [DataRow(DatabaseTypes.Sqlite, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1 ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} DISTINCT and ORDER BY")]
-    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1 ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} DISTINCT and ORDER BY")]
-    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B'", 2L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} UNION")]
-    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B'", 2L, null, DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} UNION")]
-    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.Sqlite} UNION and ORDER BY")]
-    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn{DatabaseTypes.SqlServer} UNION and ORDER BY")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.Sqlite} GROUP BY with COUNT(*)")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} GROUP BY with COUNT(*)")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.Sqlite} GROUP BY with COUNT(*) and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, COUNT(*) FROM TestTable1 GROUP BY TestField ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} GROUP BY with COUNT(*) and ORDER BY")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1", 3L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.Sqlite} DISTINCT")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1", 3L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} DISTINCT")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1 ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.Sqlite} DISTINCT and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT DISTINCT TestField, UPPER(TestField) FROM TestTable1 ORDER BY TestField", 3L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} DISTINCT and ORDER BY")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B'", 2L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.Sqlite} UNION")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B'", 2L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} UNION")]
+    [DataRow(DatabaseTypes.Sqlite, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.Sqlite} UNION and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, 1 FROM TestTable1 WHERE TestField = 'A' UNION SELECT TestField, 2 FROM TestTable1 WHERE TestField = 'B' ORDER BY TestField", 2L, "A,B", DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} UNION and ORDER BY")]
+    [DataRow(DatabaseTypes.SqlServer, "SELECT TestField, STRING_AGG(CAST(Id AS nvarchar(10)), ',') WITHIN GROUP (ORDER BY Id), COUNT(*) FROM TestTable1 GROUP BY TestField", 3L, null, DisplayName = $"UnnamedColumn {DatabaseTypes.SqlServer} WITHIN GROUP")]
     public async Task ExecutePagedQueryAsync_UnnamedColumn_ReturnsPage(string databaseType, string sql, long expectedRecordCount, string? expectedValues)
     {
         // ARRANGE
