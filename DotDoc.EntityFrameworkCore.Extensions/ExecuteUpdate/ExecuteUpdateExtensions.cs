@@ -328,7 +328,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>The number of rows updated / inserted in the database.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="updateSetPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or a row has to be inserted and the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
     /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server.</exception>
     /// <remarks>
     /// The upsert enlists in an existing transaction, or creates one, then executes the update first and if no rows are updated then executes the insert.
@@ -347,6 +347,10 @@ public static partial class ExecuteUpdateExtensions
 
         ThrowIfTableHintsPresent(source, context, nameof(ExecuteUpsertGetCountAsync));
         _ = GetExecuteUpdateState(context, nameof(ExecuteUpsertGetCountAsync));
+
+        // The insert would reject an abstract entity type, but only when no row matches, so it's checked here so that the call fails whatever
+        // the data. The insert's query shape is still only checked by the custom query generator when it writes the INSERT.
+        _ = GetInsertEntityTypeName(source, context, nameof(ExecuteUpsertGetCountAsync));
 
         // SQL Server supports MERGE which can be used to do an upsert but requires extra work to ensure the Update and Insert are run inside the same
         // transaction. SQLite does not support MERGE but has an INSERT ... ON CONFLICT DO UPDATE syntax. The problem with this is that it requires the
@@ -402,7 +406,7 @@ public static partial class ExecuteUpdateExtensions
     /// <returns>An <see cref="IList{TSource}"/> containing the updated / inserted rows.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="updateSetPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
-    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query uses an operator that can't be used in the update or (without its <c>Where</c>) the insert.</exception>
+    /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, the query uses an operator that can't be used in the update, or a row has to be inserted and the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
     /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server, the table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
     /// The upsert enlists in an existing transaction, or creates one, then executes the update first and if no rows are updated then executes the insert.
@@ -422,6 +426,10 @@ public static partial class ExecuteUpdateExtensions
         ThrowIfTableHintsPresent(source, context, nameof(ExecuteUpsertGetRowsAsync));
         _ = GetExecuteUpdateState(context, nameof(ExecuteUpsertGetRowsAsync));
         ThrowIfEntityTypeNotSupported(source, context, nameof(ExecuteUpsertGetRowsAsync));
+
+        // The insert would reject an abstract entity type, but only when no row matches, so it's checked here so that the call fails whatever
+        // the data. The insert's query shape is still only checked by the custom query generator when it writes the INSERT.
+        _ = GetInsertEntityTypeName(source, context, nameof(ExecuteUpsertGetRowsAsync));
 
         return await ExecuteInTransactionAsync(
             context,

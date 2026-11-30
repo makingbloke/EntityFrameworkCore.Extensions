@@ -1314,5 +1314,55 @@ public class ExecuteUpsertGetRowsTests
         Assert.AreEqual("Spaniel", dog.Breed, "Unexpected breed");
     }
 
+    /// <summary>
+    /// Test ExecuteUpsertGetRowsAsync on an abstract entity type, with and without a row that matches.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="rowExists">If true a row matches, so the upsert would only need to update it.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// A row of an abstract type can't be inserted, so the upsert must throw before anything is run, even when a row matches,
+    /// so that the result doesn't depend on the data.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"AbstractType {DatabaseTypes.Sqlite} Row exists")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"AbstractType {DatabaseTypes.Sqlite} No row")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"AbstractType {DatabaseTypes.SqlServer} Row exists")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"AbstractType {DatabaseTypes.SqlServer} No row")]
+    public async Task ExecuteUpsertGetRowsAsync_AbstractType_ThrowsInvalidOperationException(string databaseType, bool rowExists)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddVehicles)
+            .ConfigureAwait(false);
+
+        if (rowExists)
+        {
+            context.Add(new Car { Name = "Van", Doors = 3 });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        // ACT / ASSERT
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => context.Set<Vehicle>()
+                .Where(e => e.Name == "Van")
+                .ExecuteUpsertGetRowsAsync(builder => builder.SetProperty(e => e.Name, "Lorry"), cancellationToken: cancellationToken),
+            "Unexpected exception")
+            .ConfigureAwait(false);
+
+        Assert.AreEqual("ExecuteUpsertGetRowsAsync can't insert a row of Vehicle, as it's an abstract type.", exception.Message, "Unexpected exception message");
+
+        List<Vehicle> rows = await context.Set<Vehicle>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.HasCount(rowExists ? 1 : 0, rows, "Unexpected count");
+        Assert.IsTrue(rows.All(r => r.Name == "Van"), "The row has been updated");
+    }
+
     #endregion ExecuteUpsertGetRowsAsync tests
 }
