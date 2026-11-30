@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <Description>EntityFrameworkCore.Extensions is a set of helper and extension methods for Entity Framework Core.</Description>
-    <Version>7.0.0</Version>
+    <Version>7.0.0.1</Version>
   </PropertyGroup>
 
   <PropertyGroup>

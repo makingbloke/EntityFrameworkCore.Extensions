@@ -1,4 +1,4 @@
-﻿### Version 7.0.0.0 - xxth November 2026
+﻿### Version 7.0.0.1 - 30th November 2026
 
 * **Breaking Change** Upgraded to .NET 11.
 * Updated Nuget packages to latest versions.
