@@ -58,7 +58,7 @@ The number of rows updated / inserted in the database\.
 The database provider is not relational, [UseExecuteUpdateExtensions\(this DbContextOptionsBuilder\)](ExecuteUpdateExtensions.UseExecuteUpdateExtensions.8EVJGRS4YF4T3EF3YO0SQPB69 'DotDoc\.EntityFrameworkCore\.Extensions\.ExecuteUpdate\.ExecuteUpdateExtensions\.UseExecuteUpdateExtensions\(this Microsoft\.EntityFrameworkCore\.DbContextOptionsBuilder\)') was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, a `Where` tests the type of the entity \(e\.g\. `e is Dog`; use `OfType<Dog>()` instead\), or a row has to be inserted and the query \(without its `Where`\) is more than the table, so it can't be used for the insert \(e\.g\. it has an `OrderBy`\)\.
 
 [System\.NotSupportedException](https://learn.microsoft.com/en-us/dotnet/api/system.notsupportedexception 'System\.NotSupportedException')  
-The query has table hints \(`WithTableHints`\) on SQL Server\.
+The query has table hints \(`WithTableHints`\) on SQL Server, or EF Core reads the entity type from more than one table: it's in an inheritance hierarchy mapped with TPT \(`UseTptMappingStrategy`\), or it has derived types and is mapped with TPC \(`UseTpcMappingStrategy`\)\. This is checked before anything is run, even when a row matches\.
 
 ### Remarks
 The upsert enlists in an existing transaction, or creates one, then executes the update first and if no rows are updated then executes the insert\.

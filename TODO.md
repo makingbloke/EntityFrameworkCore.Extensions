@@ -21,9 +21,6 @@ Checked and found fine, so these don't need looking at again:
     * **Why:** EF Core adds `HasQueryFilter` filters during navigation expansion, after `SqliteNoCaseQueryExpressionInterceptor.QueryCompilationStarting` has run, so they're never wrapped in `KeepCollation`. String methods in a filter are still translated.
     * **Example:** `HasQueryFilter(e => (e.Other ?? "x") == "ABC")` with `Other` NOCASE and holding `"abc"` gives `WHERE COALESCE("i"."Other", 'x') = 'ABC'` and a count of 0; the same `Where` gives 1, as does SQL Server.
     * **Fix:** at least document it on `UseSqliteNoCaseReplacement` (workaround `EF.Functions.Collate(..., "NOCASE")`) and add a test; a full fix would wrap the expressions after navigation expansion (e.g. a query translation preprocessor).
-51. **TPT inserts and upserts give a misleading message, and the upsert's failure depends on the data** (low-medium, reproduced).
-    * **Why:** only `ExecuteInsertGetRowAsync` and `ExecuteUpsertGetRowsAsync` reject TPT up front. `Set<Dog>().ExecuteInsertAsync(...)` with TPT throws "must be called on the table itself without Where...", and `ExecuteUpsertGetCountAsync` works while a row matches and throws that message (naming `ExecuteInsertAsync`) when none does, as abstract types did before TODO 38.
-    * **Fix:** in `GetInsertEntityTypeName`, reject an entity type whose rows span more than one table (TPT) with a clear message naming the caller's method; a TPC leaf type has one table and stays allowed.
 52. **`"ABC".IndexOf(e.Grade, 1)` on a NOCASE char column throws a `FormatException`** (low, reproduced).
     * **Why:** `TranslateIndexOfWithStartIndex` (`SqliteNoCaseTranslator.cs:253-264`) infers the char column's type mapping for the string constant in `substr` ("String must be exactly one character long"). EF Core's own translation runs. It matters now that `UseCaseInsensitiveCollation` puts NOCASE on char properties.
     * **Fix:** leave a char argument out when inferring the type mapping (`InferTypeMapping(instance, search.Type == typeof(char) ? null : search)`), as `ApplyArgumentTypeMapping` already does; the same is safe in `NoCaseInstr`, `BoolFunction` and `TranslateReplace`.
@@ -47,10 +44,11 @@ Checked and found fine, so these don't need looking at again:
     * Line 61: the `lower` / `upper` and "no such function: nocase_instr" clauses describe 7.0.0.0 only functions; reduce it to `NOCASE` only ignoring the case of ASCII letters.
     * Line 86: the two sentences about the upserts' `HoldLock` / `UpdLock` hints describe hints added in 7.0.0.0 (line 15); remove them.
     * Line 66: "Queries with a column that has no name ... can be paged on SQL Server too" describes a change to a change (6.0.0.16 didn't wrap the query); remove it.
-58. **Three ChangeLog breaking changes aren't marked** (medium, read).
+58. **Four ChangeLog breaking changes aren't marked** (medium, read).
     * Line 58: with a retrying execution strategy, `ExecuteScalarAsync`, `ExecuteInsertAsync` and `ExecutePagedQueryAsync` inside a `BeginTransaction` transaction now throw an `InvalidOperationException`; this worked in 6.0.0.16. Make it its own ** Breaking Change ** entry.
     * Line 66: SQL that isn't a SELECT used to throw an `InvalidOperationException` ("Unable to split query"); it now throws a `NotSupportedException` (or an `ArgumentException` for malformed SQL). Mark it, as line 94 is for `GetDelimitedIdentifier`.
     * Line 66: on SQL Server, `ExecutePagedQueryAsync` with `*` or `table.*` in the select list and a column with no name (e.g. `SELECT *, COUNT(*) OVER () FROM T`) now fails with Msg 8155, as the count query selects from the query and can't name its columns; 6.0.0.16 replaced the select list with `COUNT(*)`, so it worked. Give every other column a name (documented on `ExecutePagedQueryAsync`).
+    * Line 99: `ExecuteUpsertGetCountAsync` on an entity type that EF Core reads from more than one table (TPT, or a TPC type with derived types) now throws a `NotSupportedException` even when a row matches; it used to update the row, and only failed when it had to insert. Split it out of the inheritance entry as its own ** Breaking Change ** entry.
 59. **Other ChangeLog fixes** (low, read).
     * `** Breaking Change **` has spaces inside the asterisks, so it doesn't render bold (25 places in 7.0.0.0 and one in 6.0.0.13); older entries use `**Breaking Change**`.
     * Line 69 ("The `Match` function now tells EF Core that a NULL search text gives a NULL result") describes the implementation; give the symptom or drop it.

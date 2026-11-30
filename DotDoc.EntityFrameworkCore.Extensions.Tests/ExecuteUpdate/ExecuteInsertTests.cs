@@ -614,6 +614,96 @@ public class ExecuteInsertTests
     }
 
     /// <summary>
+    /// Test ExecuteInsertAsync on an entity type that EF Core reads from more than one table: a type in an inheritance hierarchy mapped with TPT,
+    /// or a type with derived types mapped with TPC.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="tablePerConcreteType"><see langword="true"/> for TPC, <see langword="false"/> for TPT.</param>
+    /// <param name="entityTypeName">The entity type to insert: <see cref="Animal"/> (the base type) or <see cref="Dog"/>.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// EF Core joins the tables (TPT) or combines them with UNION ALL (TPC), which an INSERT can't be written from. It must throw a clear
+    /// exception before anything is run, not the one for a query with a Where, or EF Core's failure to translate the query.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, false, nameof(Dog), DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT derived type")]
+    [DataRow(DatabaseTypes.Sqlite, false, nameof(Animal), DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT base type")]
+    [DataRow(DatabaseTypes.Sqlite, true, nameof(Animal), DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPC base type")]
+    [DataRow(DatabaseTypes.SqlServer, false, nameof(Dog), DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPT derived type")]
+    [DataRow(DatabaseTypes.SqlServer, false, nameof(Animal), DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPT base type")]
+    [DataRow(DatabaseTypes.SqlServer, true, nameof(Animal), DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPC base type")]
+    public async Task ExecuteInsertAsync_TptOrTpcInheritance_ThrowsNotSupportedException(string databaseType, bool tablePerConcreteType, string entityTypeName)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.AddAnimals(modelBuilder, tablePerConcreteType))
+            .ConfigureAwait(false);
+
+        Func<Task> action = entityTypeName switch
+        {
+            nameof(Dog) => () => context.Set<Dog>().ExecuteInsertAsync(builder => builder.SetProperty(e => e.Name, "Rex"), cancellationToken),
+            nameof(Animal) => () => context.Set<Animal>().ExecuteInsertAsync(builder => builder.SetProperty(e => e.Name, "Rex"), cancellationToken),
+            _ => throw new ArgumentException($"Unknown entity type {entityTypeName}", nameof(entityTypeName))
+        };
+
+        // ACT / ASSERT
+        NotSupportedException exception = await Assert.ThrowsExactlyAsync<NotSupportedException>(action, "Unexpected exception").ConfigureAwait(false);
+
+        Assert.AreEqual(ExecuteUpdateTestUtils.GetMoreThanOneTableMessage("ExecuteInsertAsync", entityTypeName), exception.Message, "Unexpected exception message");
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        int rowCount = await context.Set<Animal>().CountAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(0, rowCount, "Unexpected count");
+    }
+
+    /// <summary>
+    /// Test ExecuteInsertAsync on a type without derived types in an inheritance hierarchy mapped with TPC.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>With TPC each type has its own table with all its columns, so EF Core reads a type without derived types from one table.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"TpcLeafType {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"TpcLeafType {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertAsync_TpcLeafType_InsertsRow(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.AddAnimals(modelBuilder, tablePerConcreteType: true))
+            .ConfigureAwait(false);
+
+        // ACT
+        await context.Set<Dog>()
+            .ExecuteInsertAsync(
+                builder => builder
+                    .SetProperty(e => e.Name, "Rex")
+                    .SetProperty(e => e.Breed, "Collie"),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        List<Animal> rows = await context.Set<Animal>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.HasCount(1, rows, "Unexpected count");
+        Dog? dog = rows[0] as Dog;
+        Assert.IsNotNull(dog, "The row was not read back as a Dog");
+        Assert.AreEqual("Rex", dog.Name, "Unexpected name");
+        Assert.AreEqual("Collie", dog.Breed, "Unexpected breed");
+    }
+
+    /// <summary>
     /// Test ExecuteInsertAsync on an abstract entity type.
     /// </summary>
     /// <param name="databaseType">Database type.</param>

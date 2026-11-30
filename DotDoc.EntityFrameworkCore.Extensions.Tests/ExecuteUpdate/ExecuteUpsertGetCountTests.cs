@@ -1229,6 +1229,124 @@ public class ExecuteUpsertGetCountTests
     }
 
     /// <summary>
+    /// Test ExecuteUpsertGetCountAsync on an entity type that EF Core reads from more than one table (a type in an inheritance hierarchy mapped
+    /// with TPT, or a type with derived types mapped with TPC), with and without a row that matches.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="tablePerConcreteType"><see langword="true"/> for TPC, <see langword="false"/> for TPT.</param>
+    /// <param name="entityTypeName">The entity type to upsert: <see cref="Animal"/> (the base type) or <see cref="Dog"/>.</param>
+    /// <param name="rowExists">If true a row matches, so the upsert would only need to update it.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// The update works with TPT, but the insert can't, so the upsert must throw before anything is run, even when a row matches, so that the
+    /// result doesn't depend on the data. Its message named ExecuteInsertAsync, and said the query must not have a Where.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, false, nameof(Dog), true, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT derived type, row exists")]
+    [DataRow(DatabaseTypes.Sqlite, false, nameof(Dog), false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT derived type, no row")]
+    [DataRow(DatabaseTypes.Sqlite, false, nameof(Animal), false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPT base type")]
+    [DataRow(DatabaseTypes.Sqlite, true, nameof(Animal), false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.Sqlite} TPC base type")]
+    [DataRow(DatabaseTypes.SqlServer, false, nameof(Dog), true, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPT derived type, row exists")]
+    [DataRow(DatabaseTypes.SqlServer, false, nameof(Dog), false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPT derived type, no row")]
+    [DataRow(DatabaseTypes.SqlServer, false, nameof(Animal), false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPT base type")]
+    [DataRow(DatabaseTypes.SqlServer, true, nameof(Animal), false, DisplayName = $"TptOrTpcInheritance {DatabaseTypes.SqlServer} TPC base type")]
+    public async Task ExecuteUpsertGetCountAsync_TptOrTpcInheritance_ThrowsNotSupportedException(string databaseType, bool tablePerConcreteType, string entityTypeName, bool rowExists)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.AddAnimals(modelBuilder, tablePerConcreteType))
+            .ConfigureAwait(false);
+
+        if (rowExists)
+        {
+            context.Add(new Dog { Name = "Rex", Breed = "Collie" });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        Func<Task> action = entityTypeName switch
+        {
+            nameof(Dog) => () => context.Set<Dog>()
+                .Where(e => e.Name == "Rex")
+                .ExecuteUpsertGetCountAsync(builder => builder.SetProperty(e => e.Name, "Max"), cancellationToken: cancellationToken),
+            nameof(Animal) => () => context.Set<Animal>()
+                .Where(e => e.Name == "Rex")
+                .ExecuteUpsertGetCountAsync(builder => builder.SetProperty(e => e.Name, "Max"), cancellationToken: cancellationToken),
+            _ => throw new ArgumentException($"Unknown entity type {entityTypeName}", nameof(entityTypeName))
+        };
+
+        // ACT / ASSERT
+        NotSupportedException exception = await Assert.ThrowsExactlyAsync<NotSupportedException>(action, "Unexpected exception").ConfigureAwait(false);
+
+        Assert.AreEqual(ExecuteUpdateTestUtils.GetMoreThanOneTableMessage("ExecuteUpsertGetCountAsync", entityTypeName), exception.Message, "Unexpected exception message");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        List<Animal> rows = await context.Set<Animal>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.HasCount(rowExists ? 1 : 0, rows, "Unexpected count");
+        Assert.IsTrue(rows.All(r => r.Name == "Rex"), "The row has been updated");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpsertGetCountAsync on a type without derived types in an inheritance hierarchy mapped with TPC.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="rowExists">If true the row exists so it is updated, else it is inserted.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>With TPC each type has its own table with all its columns, so EF Core reads a type without derived types from one table.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"TpcLeafType {DatabaseTypes.Sqlite} Update")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"TpcLeafType {DatabaseTypes.Sqlite} Insert")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"TpcLeafType {DatabaseTypes.SqlServer} Update")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"TpcLeafType {DatabaseTypes.SqlServer} Insert")]
+    public async Task ExecuteUpsertGetCountAsync_TpcLeafType_UpsertsRow(string databaseType, bool rowExists)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.AddAnimals(modelBuilder, tablePerConcreteType: true))
+            .ConfigureAwait(false);
+
+        if (rowExists)
+        {
+            context.Add(new Dog { Name = "Rex", Breed = "Collie" });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        // ACT
+        int upsertRowCount = await context.Set<Dog>()
+            .Where(e => e.Name == "Rex")
+            .ExecuteUpsertGetCountAsync(
+                updateSetPropertyCalls: builder => builder.SetProperty(e => e.Breed, "Spaniel"),
+                insertSetPropertyCalls: builder => builder
+                    .SetProperty(e => e.Name, "Rex")
+                    .SetProperty(e => e.Breed, "Spaniel"),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        Assert.AreEqual(1, upsertRowCount, "Invalid count");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        List<Animal> rows = await context.Set<Animal>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.HasCount(1, rows, "Unexpected count");
+        Dog? dog = rows[0] as Dog;
+        Assert.IsNotNull(dog, "The row was not read back as a Dog");
+        Assert.AreEqual("Spaniel", dog.Breed, "Unexpected breed");
+    }
+
+    /// <summary>
     /// Test ExecuteUpsertGetCountAsync on the base type of a table-per-hierarchy inheritance hierarchy with a Where that tests for a derived type.
     /// </summary>
     /// <param name="databaseType">Database type.</param>

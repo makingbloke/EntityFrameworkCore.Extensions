@@ -147,6 +147,7 @@ public static partial class ExecuteUpdateExtensions
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="setPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
     /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, or the query is more than the table (e.g. it has a <c>Where</c> or <c>OrderBy</c>).</exception>
+    /// <exception cref="NotSupportedException">EF Core reads the entity type from more than one table: it's in an inheritance hierarchy mapped with TPT (<c>UseTptMappingStrategy</c>), or it has derived types and is mapped with TPC (<c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
     /// For an entity type in a table-per-hierarchy inheritance hierarchy, the discriminator is set to the entity type's value, as <c>SaveChanges</c> does,
     /// unless <paramref name="setPropertyCalls"/> sets it.
@@ -336,7 +337,7 @@ public static partial class ExecuteUpdateExtensions
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="updateSetPropertyCalls"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is not an EF Core query.</exception>
     /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, the entity type is abstract, a <c>Where</c> tests the type of the entity (e.g. <c>e is Dog</c>; use <c>OfType&lt;Dog&gt;()</c> instead), or a row has to be inserted and the query (without its <c>Where</c>) is more than the table, so it can't be used for the insert (e.g. it has an <c>OrderBy</c>).</exception>
-    /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server.</exception>
+    /// <exception cref="NotSupportedException">The query has table hints (<c>WithTableHints</c>) on SQL Server, or EF Core reads the entity type from more than one table: it's in an inheritance hierarchy mapped with TPT (<c>UseTptMappingStrategy</c>), or it has derived types and is mapped with TPC (<c>UseTpcMappingStrategy</c>). This is checked before anything is run, even when a row matches.</exception>
     /// <remarks>
     /// The upsert enlists in an existing transaction, or creates one, then executes the update first and if no rows are updated then executes the insert.
     /// On SQL Server the update uses table hints (HoldLock, UpdLock) to lock the rows matching the query's Where clause (including
@@ -682,6 +683,7 @@ public static partial class ExecuteUpdateExtensions
     /// <param name="methodName">The name of the calling method, used in the exception message.</param>
     /// <returns>The entity type's name.</returns>
     /// <exception cref="InvalidOperationException"><typeparamref name="TSource"/> is not an entity type in the model, or the entity type is abstract.</exception>
+    /// <exception cref="NotSupportedException">EF Core reads the entity type from more than one table.</exception>
     private static string GetInsertEntityTypeName<TSource>(IQueryable<TSource> source, DbContext context, string methodName)
         where TSource : class
     {
@@ -692,6 +694,22 @@ public static partial class ExecuteUpdateExtensions
         if (entityType.IsAbstract())
         {
             throw new InvalidOperationException($"{methodName} can't insert a row of {entityType.DisplayName()}, as it's an abstract type.");
+        }
+
+        // The INSERT is written from the query on the entity type, which must be a query on one table. EF Core reads a type from every table
+        // its rows or its derived types' rows are in: with TPT inheritance it joins the tables (a derived type's row is in its own table and
+        // its base types'), and for a TPC type with derived types it combines their tables with UNION ALL. The generator would reject the query
+        // as "more than the table", or EF Core would fail to translate it, so it's checked here, with a clear message, and so that the
+        // upserts fail whatever the data (their update can work on these types). A TPC type without derived types has one table.
+        List<string> tableNames = [.. entityType
+            .GetDerivedTypesInclusive()
+            .SelectMany(type => type.GetTableMappings())
+            .Select(mapping => mapping.Table.SchemaQualifiedName)
+            .Distinct()];
+
+        if (tableNames.Count > 1)
+        {
+            throw new NotSupportedException($"{methodName} does not support {entityType.DisplayName()}, as EF Core reads it from more than one table ({string.Join(", ", tableNames)}), and a row can only be inserted from a query on one table. This is the case for an inheritance hierarchy mapped with TPT, and for a type with derived types mapped with TPC.");
         }
 
         return entityType.Name;

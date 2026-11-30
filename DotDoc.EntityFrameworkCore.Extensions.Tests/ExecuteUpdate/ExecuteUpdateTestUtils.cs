@@ -157,6 +157,18 @@ internal static class ExecuteUpdateTestUtils
     }
 
     /// <summary>
+    /// Get the message of the exception thrown when an insert or upsert is called on an entity type of the hierarchy added by
+    /// <see cref="AddAnimals"/> that EF Core reads from more than one table.
+    /// </summary>
+    /// <param name="methodName">The name of the method called.</param>
+    /// <param name="entityTypeName">The name of the entity type: <see cref="Animal"/> or <see cref="Dog"/>.</param>
+    /// <returns>The message.</returns>
+    internal static string GetMoreThanOneTableMessage(string methodName, string entityTypeName)
+    {
+        return $"{methodName} does not support {entityTypeName}, as EF Core reads it from more than one table ({nameof(Animal)}, {nameof(Dog)}), and a row can only be inserted from a query on one table. This is the case for an inheritance hierarchy mapped with TPT, and for a type with derived types mapped with TPC.";
+    }
+
+    /// <summary>
     /// Turn off the RETURNING (SQLite) / OUTPUT (SQL Server) clause for <see cref="TestTable1"/>.
     /// </summary>
     /// <param name="modelBuilder">The model builder.</param>
