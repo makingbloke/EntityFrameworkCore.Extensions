@@ -18,9 +18,9 @@ The API documentation, generated from the code comments, is in the [wiki](https:
 
 The library and tests use .NET 11 and Entity Framework Core v11.
 
-## Upgrading to 7.0.0.0
+## Upgrading to 7.0.0.1
 
-Version 7.0.0.0 has breaking changes. These are the ones most likely to affect existing code; see the [ChangeLog](https://github.com/makingbloke/EntityFrameworkCore.Extensions/blob/master/ChangeLog.md) for the full list.
+Version 7.0.0.1 has breaking changes. These are the ones most likely to affect existing code; see the [ChangeLog](https://github.com/makingbloke/EntityFrameworkCore.Extensions/blob/master/ChangeLog.md) for the full list.
 
 * `WithTableHints` now takes a builder that names the entity type each set of hints is for. Replace `WithTableHints(hints)` with `WithTableHints(h => h.For<TEntity>(hints))`. A hint that should also apply to joined, included or subquery tables (such as `NoLock`) must now be given for each of their entity types too.
 * On SQL Server, `WithTableHints` now throws an `InvalidOperationException` if `UseTableHintExtensions()` hasn't been called. Previously the hints were silently ignored.
@@ -112,7 +112,7 @@ LanguageTerm is a value used by SQL Server to specify the language for the searc
 
 ## IsUniqueConstraintException Example
 
-**Note:** In version 7.0.0.0 `IsUniqueConstraintException` has replaced `UseUniqueConstraintInterceptor()` (the unique constraint interceptor), `UniqueConstraintException`, `UniqueConstraintDetails` and `GetUniqueConstraintDetailsAsync`, which have been removed. The table and field names they returned were not reliable, so callers that used them should catch the `DbUpdateException` and use `IsUniqueConstraintException` instead.  
+**Note:** In version 7.0.0.1 `IsUniqueConstraintException` has replaced `UseUniqueConstraintInterceptor()` (the unique constraint interceptor), `UniqueConstraintException`, `UniqueConstraintDetails` and `GetUniqueConstraintDetailsAsync`, which have been removed. The table and field names they returned were not reliable, so callers that used them should catch the `DbUpdateException` and use `IsUniqueConstraintException` instead.  
 
 `IsUniqueConstraintException` is an extension method on `Exception` in the `DotDoc.EntityFrameworkCore.Extensions.Utilities` namespace. This provides a database independent way to check if an exception was caused by a unique constraint violation (a unique index, a unique constraint or a primary key). The same code works with SQL Server and SQLite. It checks the database error code rather than the error message, so it works whatever language the database uses, and with exceptions from `SaveChanges` and from other methods such as `ExecuteUpdate` or raw SQL.  
 

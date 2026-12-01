@@ -807,5 +807,56 @@ public class ExecuteInsertGetRowTests
         Assert.AreEqual(1, rowCount, "A row was inserted");
     }
 
+    /// <summary>
+    /// Test ExecuteInsertGetRowAsync on a shared type entity (a property bag).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>A shared type entity is only known by its name, which must be found from the query.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"SharedTypeEntity {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"SharedTypeEntity {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertGetRowAsync_SharedTypeEntity_ReturnsInsertedRow(string databaseType)
+    {
+        // ARRANGE
+        const string propertyBagTableName = "PropertyBag";
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder =>
+            {
+                modelBuilder.SharedTypeEntity<Dictionary<string, object>>(propertyBagTableName, builder =>
+                {
+                    builder.Property<long>("Id").ValueGeneratedNever();
+                    builder.Property<string>("Name").HasMaxLength(256);
+                    builder.HasKey("Id");
+                });
+            })
+            .ConfigureAwait(false);
+
+        DbSet<Dictionary<string, object>> propertyBags = context.Set<Dictionary<string, object>>(propertyBagTableName);
+
+        // ACT
+        Dictionary<string, object> row = await propertyBags
+            .ExecuteInsertGetRowAsync(
+                builder => builder
+                    .SetProperty(e => EF.Property<long>(e, "Id"), 1L)
+                    .SetProperty(e => EF.Property<string>(e, "Name"), "Bag"),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.AreEqual(1L, row["Id"], "Unexpected Id");
+        Assert.AreEqual("Bag", row["Name"], "Unexpected name");
+
+        int rowCount = await propertyBags.CountAsync(cancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(1, rowCount, "Unexpected count");
+    }
+
     #endregion ExecuteInsertGetRowAsync tests
 }

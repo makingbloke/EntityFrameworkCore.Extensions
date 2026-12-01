@@ -771,5 +771,172 @@ public class ExecuteInsertTests
         Assert.AreEqual(1, rowCount, "A row was inserted");
     }
 
+    /// <summary>
+    /// Test ExecuteInsertAsync on a shared type entity (a property bag).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>A shared type entity is only known by its name, which must be found from the query.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"SharedTypeEntity {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"SharedTypeEntity {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertAsync_SharedTypeEntity_InsertsRow(string databaseType)
+    {
+        // ARRANGE
+        const string propertyBagTableName = "PropertyBag";
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder =>
+            {
+                modelBuilder.SharedTypeEntity<Dictionary<string, object>>(propertyBagTableName, builder =>
+                {
+                    builder.Property<long>("Id").ValueGeneratedNever();
+                    builder.Property<string>("Name").HasMaxLength(256);
+                    builder.HasKey("Id");
+                });
+            })
+            .ConfigureAwait(false);
+
+        DbSet<Dictionary<string, object>> propertyBags = context.Set<Dictionary<string, object>>(propertyBagTableName);
+
+        // ACT
+        await propertyBags
+            .ExecuteInsertAsync(
+                builder => builder
+                    .SetProperty(e => EF.Property<long>(e, "Id"), 1L)
+                    .SetProperty(e => EF.Property<string>(e, "Name"), "Bag"),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        List<Dictionary<string, object>> rows = await propertyBags.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.HasCount(1, rows, "Unexpected count");
+        Assert.AreEqual(1L, rows[0]["Id"], "Unexpected Id");
+        Assert.AreEqual("Bag", rows[0]["Name"], "Unexpected name");
+    }
+
+    /// <summary>
+    /// Test ExecuteInsertAsync on an entity with a complex type.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>A complex type is stored in the entity's own columns, so its properties can be set by the insert.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"ComplexType {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"ComplexType {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertAsync_ComplexType_InsertsRow(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.AddCustomer(modelBuilder, owned: false))
+            .ConfigureAwait(false);
+
+        // ACT
+        await context.Set<Customer>()
+            .ExecuteInsertAsync(
+                builder => builder
+                    .SetProperty(e => e.Name, "Fred")
+                    .SetProperty(e => e.Address.City, "Paris"),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Customer row = await context.Set<Customer>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual("Fred", row.Name, "Unexpected name");
+        Assert.AreEqual("Paris", row.Address.City, "Unexpected city");
+    }
+
+    /// <summary>
+    /// Test ExecuteInsertAsync on an entity with an owned type stored in the same table.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Unlike ExecuteInsertGetRowAsync, ExecuteInsertAsync doesn't read the row back, so an owned type stored in the entity's own columns
+    /// doesn't stop it.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"OwnedType {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"OwnedType {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertAsync_OwnedType_InsertsRow(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.AddCustomer(modelBuilder, owned: true))
+            .ConfigureAwait(false);
+
+        // ACT
+        await context.Set<Customer>()
+            .ExecuteInsertAsync(
+                builder => builder
+                    .SetProperty(e => e.Name, "Fred")
+                    .SetProperty(e => e.Address.City, "Paris"),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Customer row = await context.Set<Customer>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual("Fred", row.Name, "Unexpected name");
+        Assert.AreEqual("Paris", row.Address.City, "Unexpected city");
+    }
+
+    /// <summary>
+    /// Test ExecuteInsertAsync on an entity type with a navigation the model includes automatically (<c>AutoInclude</c>).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>The insert is written from the query on the table, which must not include the related table.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"AutoIncludedNavigation {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertAsync_AutoIncludedNavigation_InsertsRow(string databaseType)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: ExecuteUpdateTestUtils.AddAutoIncludedNavigation)
+            .ConfigureAwait(false);
+
+        // ACT
+        await context.Set<NavigationParent>()
+            .ExecuteInsertAsync(builder => builder.SetProperty(e => e.Name, "Parent"), cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        NavigationParent row = await context.Set<NavigationParent>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual("Parent", row.Name, "Unexpected name");
+        Assert.IsEmpty(row.Children, "Unexpected children");
+    }
+
     #endregion ExecuteInsertAsync tests
 }

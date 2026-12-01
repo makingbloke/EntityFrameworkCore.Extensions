@@ -362,7 +362,7 @@ public class SqlDialectTests
     [DataRow(DatabaseTypes.SqlServer, "(SELECT Name, STRING_AGG(Code, ',') WITHIN GROUP (ORDER BY Code), MAX(Id) FROM T GROUP BY Name) UNION ALL (SELECT 'x', 'y', 1)", 3, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} WITHIN GROUP in a query in brackets")]
     [DataRow(DatabaseTypes.SqlServer, "((SELECT a, b FROM T) UNION (SELECT a, b FROM U)) EXCEPT (SELECT a, b FROM V)", 2, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} Nested queries in brackets")]
     [DataRow(DatabaseTypes.SqlServer, "(SELECT * FROM T) UNION (SELECT * FROM U)", null, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} * in queries in brackets")]
-    [DataRow(DatabaseTypes.SqlServer, "(SELECT TOP 5 a, b FROM T ORDER BY a) UNION (SELECT a, b FROM U)", null, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} TOP in queries in brackets")]
+    [DataRow(DatabaseTypes.SqlServer, "(SELECT TOP 5 a, b FROM T) UNION (SELECT a, b FROM U)", null, true, DisplayName = $"SelectList {DatabaseTypes.SqlServer} TOP in queries in brackets")]
     [DataRow(DatabaseTypes.Sqlite, "SELECT a, b FROM T ORDER BY a", 2, false, DisplayName = $"SelectList {DatabaseTypes.Sqlite} ORDER BY")]
     [DataRow(DatabaseTypes.Sqlite, "SELECT a, rank() OVER w FROM T WINDOW w AS (ORDER BY a)", 2, false, DisplayName = $"SelectList {DatabaseTypes.Sqlite} WINDOW")]
     [DataRow(DatabaseTypes.Sqlite, "SELECT *, rowid FROM T", null, false, DisplayName = $"SelectList {DatabaseTypes.Sqlite} * and another column")]

@@ -153,12 +153,12 @@ public class GetDelimitedIdentifierTests
     /// <param name="databaseType">The database type.</param>
     /// <param name="schema">The schema of the identifier.</param>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, null, DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite}Null")]
-    [DataRow(DatabaseTypes.Sqlite, "", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite}Empty")]
-    [DataRow(DatabaseTypes.Sqlite, " ", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite}Whitespace")]
-    [DataRow(DatabaseTypes.SqlServer, null, DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer}Null")]
-    [DataRow(DatabaseTypes.SqlServer, "", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer}Empty")]
-    [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer}Whitespace")]
+    [DataRow(DatabaseTypes.Sqlite, null, DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite} Null")]
+    [DataRow(DatabaseTypes.Sqlite, "", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite} Empty")]
+    [DataRow(DatabaseTypes.Sqlite, " ", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.Sqlite} Whitespace")]
+    [DataRow(DatabaseTypes.SqlServer, null, DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer} Null")]
+    [DataRow(DatabaseTypes.SqlServer, "", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer} Empty")]
+    [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = $"NameSchemaWithNoSchema {DatabaseTypes.SqlServer} Whitespace")]
     public void GetDelimitedIdentifier_NameSchemaWithNoSchema_IgnoresSchema(string databaseType, string? schema)
     {
         // ARRANGE
@@ -323,12 +323,12 @@ public class GetDelimitedIdentifierTests
     /// <param name="databaseType">The database type.</param>
     /// <param name="schema">The schema of the identifier.</param>
     [TestMethod]
-    [DataRow(DatabaseTypes.Sqlite, null, DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite}Null")]
-    [DataRow(DatabaseTypes.Sqlite, "", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite}Empty")]
-    [DataRow(DatabaseTypes.Sqlite, " ", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite}Whitespace")]
-    [DataRow(DatabaseTypes.SqlServer, null, DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer}Null")]
-    [DataRow(DatabaseTypes.SqlServer, "", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer}Empty")]
-    [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer}Whitespace")]
+    [DataRow(DatabaseTypes.Sqlite, null, DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite} Null")]
+    [DataRow(DatabaseTypes.Sqlite, "", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite} Empty")]
+    [DataRow(DatabaseTypes.Sqlite, " ", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.Sqlite} Whitespace")]
+    [DataRow(DatabaseTypes.SqlServer, null, DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer} Null")]
+    [DataRow(DatabaseTypes.SqlServer, "", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer} Empty")]
+    [DataRow(DatabaseTypes.SqlServer, " ", DisplayName = $"BuilderNameSchemaWithNoSchema {DatabaseTypes.SqlServer} Whitespace")]
     public void GetDelimitedIdentifier_BuilderNameSchemaWithNoSchema_IgnoresSchema(string databaseType, string? schema)
     {
         // ARRANGE

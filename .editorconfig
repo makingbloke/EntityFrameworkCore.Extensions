@@ -230,8 +230,6 @@ dotnet_diagnostic.SA1633.severity = none
 
 dotnet_diagnostic.SA1636.severity = none
 
-[*.{cs,vb}]
-
 file_header_template = Copyright ©2021-2026 Mike King.\r\nThis file is licensed to you under the MIT license.\r\nSee the License.txt file in the solution root for more information.
 
 #### Naming styles ####

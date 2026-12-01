@@ -1503,5 +1503,179 @@ public class ExecuteUpsertGetCountTests
         Assert.AreEqual(1, rowCount, "A row was inserted");
     }
 
+    /// <summary>
+    /// Test ExecuteUpsertGetCountAsync on a shared type entity (a property bag).
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="rowExists">If true the row exists so it is updated, else it is inserted.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// A shared type entity is only known by its name, which must be found from the query. On SQL Server the upsert adds its lock hints to
+    /// the property bag's table through the <c>TableHintsBuilder.For</c> overload that takes the entity type.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"SharedTypeEntity {DatabaseTypes.Sqlite} Update")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"SharedTypeEntity {DatabaseTypes.Sqlite} Insert")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"SharedTypeEntity {DatabaseTypes.SqlServer} Update")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"SharedTypeEntity {DatabaseTypes.SqlServer} Insert")]
+    public async Task ExecuteUpsertGetCountAsync_SharedTypeEntity_UpsertsRow(string databaseType, bool rowExists)
+    {
+        // ARRANGE
+        const string propertyBagTableName = "PropertyBag";
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder =>
+            {
+                modelBuilder.SharedTypeEntity<Dictionary<string, object>>(propertyBagTableName, builder =>
+                {
+                    builder.Property<long>("Id").ValueGeneratedNever();
+                    builder.Property<string>("Name").HasMaxLength(256);
+                    builder.HasKey("Id");
+                });
+            })
+            .ConfigureAwait(false);
+
+        DbSet<Dictionary<string, object>> propertyBags = context.Set<Dictionary<string, object>>(propertyBagTableName);
+
+        if (rowExists)
+        {
+            propertyBags.Add(new Dictionary<string, object> { ["Id"] = 1L, ["Name"] = "Bag" });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        // ACT
+        int upsertRowCount = await propertyBags
+            .Where(e => EF.Property<long>(e, "Id") == 1L)
+            .ExecuteUpsertGetCountAsync(
+                updateSetPropertyCalls: builder => builder.SetProperty(e => EF.Property<string>(e, "Name"), "Upserted"),
+                insertSetPropertyCalls: builder => builder
+                    .SetProperty(e => EF.Property<long>(e, "Id"), 1L)
+                    .SetProperty(e => EF.Property<string>(e, "Name"), "Upserted"),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        Assert.AreEqual(1, upsertRowCount, "Invalid count");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        List<Dictionary<string, object>> rows = await propertyBags.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.HasCount(1, rows, "Unexpected count");
+        Assert.AreEqual(1L, rows[0]["Id"], "Unexpected Id");
+        Assert.AreEqual("Upserted", rows[0]["Name"], "Unexpected name");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpsertGetCountAsync on an entity with a complex type.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="rowExists">If true the row exists so it is updated, else it is inserted.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>A complex type is stored in the entity's own columns, so its properties can be updated and inserted.</remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"ComplexType {DatabaseTypes.Sqlite} Update")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"ComplexType {DatabaseTypes.Sqlite} Insert")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"ComplexType {DatabaseTypes.SqlServer} Update")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"ComplexType {DatabaseTypes.SqlServer} Insert")]
+    public async Task ExecuteUpsertGetCountAsync_ComplexType_UpsertsRow(string databaseType, bool rowExists)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.AddCustomer(modelBuilder, owned: false))
+            .ConfigureAwait(false);
+
+        if (rowExists)
+        {
+            context.Add(new Customer { Name = "Fred", Address = new Address { City = "Paris" } });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        // ACT
+        int upsertRowCount = await context.Set<Customer>()
+            .Where(e => e.Name == "Fred")
+            .ExecuteUpsertGetCountAsync(
+                updateSetPropertyCalls: builder => builder.SetProperty(e => e.Address.City, "London"),
+                insertSetPropertyCalls: builder => builder
+                    .SetProperty(e => e.Name, "Fred")
+                    .SetProperty(e => e.Address.City, "London"),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        Assert.AreEqual(1, upsertRowCount, "Invalid count");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        Customer row = await context.Set<Customer>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual("Fred", row.Name, "Unexpected name");
+        Assert.AreEqual("London", row.Address.City, "Unexpected city");
+    }
+
+    /// <summary>
+    /// Test ExecuteUpsertGetCountAsync on an entity with an owned type stored in the same table.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <param name="rowExists">If true the row exists so it is updated, else it is inserted.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Unlike ExecuteUpsertGetRowsAsync, ExecuteUpsertGetCountAsync doesn't read the rows back, so an owned type stored in the entity's own
+    /// columns doesn't stop it.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, true, DisplayName = $"OwnedType {DatabaseTypes.Sqlite} Update")]
+    [DataRow(DatabaseTypes.Sqlite, false, DisplayName = $"OwnedType {DatabaseTypes.Sqlite} Insert")]
+    [DataRow(DatabaseTypes.SqlServer, true, DisplayName = $"OwnedType {DatabaseTypes.SqlServer} Update")]
+    [DataRow(DatabaseTypes.SqlServer, false, DisplayName = $"OwnedType {DatabaseTypes.SqlServer} Insert")]
+    public async Task ExecuteUpsertGetCountAsync_OwnedType_UpsertsRow(string databaseType, bool rowExists)
+    {
+        // ARRANGE
+        CancellationToken cancellationToken = this._testContext.CancellationToken;
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions(),
+            customModelCreationActions: modelBuilder => ExecuteUpdateTestUtils.AddCustomer(modelBuilder, owned: true))
+            .ConfigureAwait(false);
+
+        if (rowExists)
+        {
+            context.Add(new Customer { Name = "Fred", Address = new Address { City = "Paris" } });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            context.ChangeTracker.Clear();
+        }
+
+        // ACT
+        int upsertRowCount = await context.Set<Customer>()
+            .Where(e => e.Name == "Fred")
+            .ExecuteUpsertGetCountAsync(
+                updateSetPropertyCalls: builder => builder.SetProperty(e => e.Address.City, "London"),
+                insertSetPropertyCalls: builder => builder
+                    .SetProperty(e => e.Name, "Fred")
+                    .SetProperty(e => e.Address.City, "London"),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        Assert.AreEqual(1, upsertRowCount, "Invalid count");
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        Customer row = await context.Set<Customer>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
+
+        Assert.AreEqual("Fred", row.Name, "Unexpected name");
+        Assert.AreEqual("London", row.Address.City, "Unexpected city");
+    }
+
     #endregion ExecuteUpsertGetCountAsync tests
 }

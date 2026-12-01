@@ -8,7 +8,9 @@ using DotDoc.EntityFrameworkCore.Extensions.ExecuteUpdate;
 using DotDoc.EntityFrameworkCore.Extensions.TableHints;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.CustomQueryGenerators;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
+using DotDoc.EntityFrameworkCore.Extensions.Tests.ExecuteUpdate;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
+using DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Query;
@@ -883,6 +885,34 @@ public class TableHintsTests
     }
 
     /// <summary>
+    /// Test WithTableHints with a derived type in a table-per-type inheritance hierarchy adds the hints only to the derived type's own table.
+    /// </summary>
+    /// <remarks>
+    /// EF Core reads a TPT derived type by joining its table to its base type's table. The SQL is generated with ToQueryString, so no database
+    /// connection is needed.
+    /// </remarks>
+    [TestMethod]
+    public void WithTableHints_TptDerivedType_AddsHintsOnlyToOwnTable()
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions(),
+            modelBuilder => ExecuteUpdateTestUtils.AddAnimals(modelBuilder, tablePerConcreteType: false));
+
+        // ACT
+        string sql = context.Set<Dog>()
+            .WithTableHints(tableHints => tableHints.For<Dog>(SqlServerTableHints.NoLock))
+            .ToQueryString();
+
+        // ASSERT
+        Assert.Contains("[Dog] AS [d] WITH (NOLOCK)", sql, "Table hint missing from the derived type's table.");
+        Assert.Contains("[Animal] AS [a]", sql, "The base type's table is missing from the SQL, so the test is not valid.");
+        Assert.DoesNotContain("[Animal] AS [a] WITH", sql, "Table hint added to the base type's table.");
+    }
+
+    /// <summary>
     /// Test TableHintsBuilder.For called twice for the same entity type mapped to a view.
     /// </summary>
     [TestMethod]
@@ -941,7 +971,7 @@ public class TableHintsTests
     /// <param name="indexValues">The index values (names).</param>
     /// <param name="exceptionType">Type of exception raised.</param>
     [TestMethod]
-    [DataRow(null!, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexValues Null")]
+    [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexValues Null")]
     [DataRow(new string[0], typeof(ArgumentException), DisplayName = "NullOrEmptyIndexValues Empty")]
     public void Index_NullOrEmptyIndexValues_ThrowsArgumentException(IEnumerable<string>? indexValues, Type exceptionType)
     {
@@ -996,7 +1026,7 @@ public class TableHintsTests
     /// <param name="indexValue">The index value (name).</param>
     /// <param name="exceptionType">Type of exception raised.</param>
     [TestMethod]
-    [DataRow(null!, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexValue Null")]
+    [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexValue Null")]
     [DataRow("", typeof(ArgumentException), DisplayName = "NullOrEmptyIndexValue Empty")]
     public void ForceSeek_NullOrEmptyIndexValue_ThrowsArgumentException(string? indexValue, Type exceptionType)
     {
@@ -1014,7 +1044,7 @@ public class TableHintsTests
     /// <param name="indexColumnNames">The index column names.</param>
     /// <param name="exceptionType">Type of exception raised.</param>
     [TestMethod]
-    [DataRow(null!, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexColumnNames Null")]
+    [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyIndexColumnNames Null")]
     [DataRow(new string[0], typeof(ArgumentException), DisplayName = "NullOrEmptyIndexColumnNames Empty")]
     public void ForceSeek_NullOrEmptyIndexColumnNames_ThrowsArgumentException(IEnumerable<string>? indexColumnNames, Type exceptionType)
     {

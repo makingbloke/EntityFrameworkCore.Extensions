@@ -156,7 +156,7 @@ public class ExecuteNonQueryTests
         FormattableString sql = $"DELETE FROM TestTable1 WHERE ID > {minId}";
 
         // ACT
-        long count = await context.Database.ExecuteNonQueryAsync(sql, this._testContext.CancellationToken).ConfigureAwait(false);
+        int count = await context.Database.ExecuteNonQueryAsync(sql, this._testContext.CancellationToken).ConfigureAwait(false);
 
         // ASSERT
         Assert.AreEqual(1, count, "Invalid count");
@@ -182,7 +182,7 @@ public class ExecuteNonQueryTests
         string sql = "DELETE FROM TestTable1 WHERE ID > {0}";
 
         // ACT
-        long count = await context.Database.ExecuteNonQueryAsync(sql, this._testContext.CancellationToken, minId).ConfigureAwait(false);
+        int count = await context.Database.ExecuteNonQueryAsync(sql, this._testContext.CancellationToken, minId).ConfigureAwait(false);
 
         // ASSERT
         Assert.AreEqual(1, count, "Invalid count");
