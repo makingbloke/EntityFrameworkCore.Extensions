@@ -81,14 +81,49 @@ public sealed class TableHintsBuilder
         ArgumentNullException.ThrowIfNull(tableHints);
 
         IEntityType entityType = this._model.FindEntityType(typeof(TEntity))
-            ?? throw new ArgumentException($"{typeof(TEntity).Name} is not an entity type in the model, or is a shared type entity type, so table hints can't be added to it.");
+            ?? throw new ArgumentException($"{typeof(TEntity).Name} is not an entity type in the model, or is a shared type entity type, so table hints can't be added to it. For a shared type entity type, use the For overload that takes the entity type's name.");
 
         return this.For(entityType, tableHints);
     }
 
-    #endregion public methods
+    /// <summary>
+    /// Adds table hints to the table (or view) of an entity type, found by its name.
+    /// </summary>
+    /// <param name="entityTypeName">
+    /// The name of the entity type: for a shared type entity type the name it was given in the model, otherwise the full name of its class.
+    /// </param>
+    /// <param name="tableHints">The table hints to add.</param>
+    /// <returns>The same builder instance so multiple calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="entityTypeName"/> or <paramref name="tableHints"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="entityTypeName"/> is empty or isn't the name of an entity type in the model, <paramref name="tableHints"/> is empty or
+    /// contains a <see langword="null"/> hint, the entity type isn't mapped to a table or view, or its table or view has already been given hints.
+    /// </exception>
+    /// <remarks>
+    /// <para>
+    /// This overload finds the entity type by its name, so it can be used for a shared type entity type, e.g. when one class is mapped to several
+    /// entity types, each with its own table.
+    /// </para>
+    /// <para>
+    /// The hints are added to every use of the table in the query, and only to that table. For an entity type in a table-per-type hierarchy that's
+    /// the entity type's own table, not the tables of its base types.
+    /// </para>
+    /// <para>
+    /// An entity type mapped to both a table and a view (ToTable and ToView) is read from the view and written to the table (e.g. by ExecuteUpdate
+    /// and ExecuteDelete), so the hints are added to both. SQL Server then rejects a hint that is only valid on one of them, e.g. NOEXPAND, which
+    /// is only valid on a view.
+    /// </para>
+    /// </remarks>
+    public TableHintsBuilder For(string entityTypeName, params IEnumerable<ITableHint> tableHints)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(entityTypeName);
+        ArgumentNullException.ThrowIfNull(tableHints);
 
-    #region internal methods
+        IEntityType entityType = this._model.FindEntityType(entityTypeName)
+            ?? throw new ArgumentException($"{entityTypeName} is not an entity type in the model, so table hints can't be added to it.", nameof(entityTypeName));
+
+        return this.For(entityType, tableHints);
+    }
 
     /// <summary>
     /// Adds table hints to the table (or view) of an entity type.
@@ -98,14 +133,20 @@ public sealed class TableHintsBuilder
     /// <returns>The same builder instance so multiple calls can be chained.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="entityType"/> or <paramref name="tableHints"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="tableHints"/> is empty or contains a <see langword="null"/> hint, the entity type isn't mapped to a table or view, or its
-    /// table or view has already been given hints.
+    /// <paramref name="entityType"/> isn't an entity type in the model of the query's context, <paramref name="tableHints"/> is empty or contains
+    /// a <see langword="null"/> hint, the entity type isn't mapped to a table or view, or its table or view has already been given hints.
     /// </exception>
-    /// <remarks>This overload takes the entity type itself, so it can be used for a shared type entity type (e.g. by the upsert methods).</remarks>
-    internal TableHintsBuilder For(IEntityType entityType, params IEnumerable<ITableHint> tableHints)
+    /// <remarks>This overload takes the entity type itself, so it can be used for a shared type entity type.</remarks>
+    public TableHintsBuilder For(IEntityType entityType, params IEnumerable<ITableHint> tableHints)
     {
         ArgumentNullException.ThrowIfNull(entityType);
         ArgumentNullException.ThrowIfNull(tableHints);
+
+        // An entity type from another model (e.g. another context's) may be mapped to a different table, or not be in this model at all.
+        if (!ReferenceEquals(entityType.Model, this._model))
+        {
+            throw new ArgumentException($"{entityType.DisplayName()} is not an entity type in the model of the query's context, so table hints can't be added to it.", nameof(entityType));
+        }
 
         ITableHint[] hints = [.. tableHints];
 
@@ -143,7 +184,7 @@ public sealed class TableHintsBuilder
         return this;
     }
 
-    #endregion internal methods
+    #endregion public methods
 
     #region private methods
 

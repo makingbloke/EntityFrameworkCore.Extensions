@@ -1,4 +1,10 @@
-﻿### Version 7.0.0.1 - 30th November 2026
+﻿### Version 7.0.0.2 - 04th December 2026
+
+* Added two `For` overloads to `TableHintsBuilder` (used by `WithTableHints`), for entity types that `For<TEntity>` can't name, such as shared type entity types (e.g. one class mapped to several entity types, each with its own table):
+  * `For(IEntityType entityType, params IEnumerable<ITableHint> tableHints)` takes the entity type itself. It throws an `ArgumentException` if the entity type isn't in the model of the query's context (e.g. it's from another context's model).
+  * `For(string entityTypeName, params IEnumerable<ITableHint> tableHints)` finds the entity type by its name (for a shared type entity type the name it was given in the model, otherwise the full name of its class), e.g. `query.WithTableHints(h => h.For("Blogs", SqlServerTableHints.NoLock).For("ArchivedBlogs", SqlServerTableHints.NoLock))`. It throws an `ArgumentException` if the name isn't the name of an entity type in the model.
+
+### Version 7.0.0.1 - 30th November 2026
 
 * **Breaking Change** Upgraded to .NET 11.
 * Updated Nuget packages to latest versions.

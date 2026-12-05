@@ -54,8 +54,8 @@ public static class TableHintExtensions
     /// <returns>The query, with the table hints added (unchanged on SQLite or a non-relational provider).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="buildAction"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="source"/> is not an EF Core query, or on SQL Server <paramref name="buildAction"/> adds no table hints, or a call to
-    /// <see cref="TableHintsBuilder.For{TEntity}"/> isn't valid (see its exceptions).
+    /// <paramref name="source"/> is not an EF Core query, or on SQL Server <paramref name="buildAction"/> adds no table hints, or a call to one
+    /// of the <see cref="TableHintsBuilder"/> For methods isn't valid (see their exceptions).
     /// </exception>
     /// <exception cref="InvalidOperationException">On SQL Server, <see cref="UseTableHintExtensions"/> was not called when configuring the DbContext, or another extension library has replaced its query generator.</exception>
     /// <remarks>

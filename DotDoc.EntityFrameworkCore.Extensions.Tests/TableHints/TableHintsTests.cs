@@ -13,6 +13,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Logging;
 
@@ -611,6 +612,205 @@ public class TableHintsTests
                 .For<TestTable1>(SqlServerTableHints.NoLock)
                 .For<TestTable1>(SqlServerTableHints.RowLock)),
             "Unexpected exception");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with an entity type (a shared type entity type, which For&lt;TEntity&gt; can't be used for).
+    /// </summary>
+    /// <remarks>The SQL is generated with ToQueryString, so no database connection is needed.</remarks>
+    [TestMethod]
+    public void WithTableHints_ForEntityType_AddsHintsToTable()
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        IEntityType entityType = context.Model.FindEntityType(Context.TestFreeTextTableName)!;
+
+        // ACT
+        string sql = context.TestFreeText
+            .WithTableHints(tableHints => tableHints.For(entityType, SqlServerTableHints.NoLock))
+            .ToQueryString();
+
+        // ASSERT
+        Assert.Contains($"[{Context.TestFreeTextTableName}] AS [t] WITH (NOLOCK)", sql, "Table hint missing.");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with a Null IEntityType EntityType parameter.
+    /// </summary>
+    [TestMethod]
+    public void WithTableHints_ForNullEntityType_ThrowsArgumentNullException()
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        IEntityType entityType = null!;
+
+        // ACT / ASSERT
+        Assert.ThrowsExactly<ArgumentNullException>(() => context.TestTable1.WithTableHints(tableHints => tableHints.For(entityType, SqlServerTableHints.NoLock)), "Unexpected exception");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with an entity type from the model of another context.
+    /// </summary>
+    /// <remarks>The other context's model maps TestTable1 to a different table, so its entity type would give the hints to the wrong table.</remarks>
+    [TestMethod]
+    public void WithTableHints_ForEntityTypeFromAnotherModel_ThrowsArgumentException()
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        using Context otherContext = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions(),
+            modelBuilder => modelBuilder.Entity<TestTable1>().ToTable("OtherTestTable1"));
+
+        IEntityType entityType = otherContext.Model.FindEntityType(typeof(TestTable1))!;
+
+        // ACT / ASSERT
+        Assert.AreNotSame(context.Model, otherContext.Model, "The contexts share a model, so the test is not valid.");
+        Assert.ThrowsExactly<ArgumentException>(() => context.TestTable1.WithTableHints(tableHints => tableHints.For(entityType, SqlServerTableHints.NoLock)), "Unexpected exception");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with an entity type and a Null IEnumerable TableHints parameter.
+    /// </summary>
+    [TestMethod]
+    public void WithTableHints_ForEntityTypeNullTableHints_ThrowsArgumentNullException()
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        IEntityType entityType = context.Model.FindEntityType(typeof(TestTable1))!;
+        IEnumerable<ITableHint> tableHints = null!;
+
+        // ACT / ASSERT
+        Assert.ThrowsExactly<ArgumentNullException>(() => context.TestTable1.WithTableHints(builder => builder.For(entityType, tableHints)), "Unexpected exception");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with the name of an entity type that isn't a shared type entity type (the full name of its class).
+    /// </summary>
+    /// <remarks>The SQL is generated with ToQueryString, so no database connection is needed.</remarks>
+    [TestMethod]
+    public void WithTableHints_ForEntityTypeName_AddsHintsToTable()
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        // ACT
+        string sql = context.TestTable1
+            .WithTableHints(tableHints => tableHints.For(typeof(TestTable1).FullName!, SqlServerTableHints.NoLock))
+            .ToQueryString();
+
+        // ASSERT
+        Assert.Contains("[TestTable1] AS [t] WITH (NOLOCK)", sql, "Table hint missing.");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with the names of two shared type entity types of the same class, each mapped to its own table.
+    /// </summary>
+    /// <remarks>
+    /// For&lt;TEntity&gt; can't tell the two entity types apart, as they have the same class. The SQL is generated with ToQueryString, so no
+    /// database connection is needed.
+    /// </remarks>
+    [TestMethod]
+    public void WithTableHints_ForEntityTypeNamesOfSameClass_AddsEachTablesHints()
+    {
+        // ARRANGE
+        const string copyTableName = "TestFreeTextCopy";
+
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions(),
+            modelBuilder => modelBuilder.SharedTypeEntity<FreeText>(copyTableName));
+
+        IQueryable<FreeText> query = context.TestFreeText
+            .Join(context.Set<FreeText>(copyTableName), t1 => t1.Id, t2 => t2.Id, (t1, t2) => t1)
+            .WithTableHints(tableHints => tableHints
+                .For(Context.TestFreeTextTableName, SqlServerTableHints.NoLock)
+                .For(copyTableName, SqlServerTableHints.Index($"PK_{copyTableName}")));
+
+        // ACT
+        string sql = query.ToQueryString();
+
+        // ASSERT
+        Assert.Contains($"[{Context.TestFreeTextTableName}] AS [t] WITH (NOLOCK)", sql, "Table hint missing from TestFreeText.");
+        Assert.Contains($"[{copyTableName}] AS [t0] WITH (INDEX([PK_{copyTableName}]))", sql, "Table hint missing from TestFreeTextCopy.");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with a Null or Empty String EntityTypeName parameter.
+    /// </summary>
+    /// <param name="entityTypeName">The entity type name.</param>
+    /// <param name="exceptionType">Type of exception raised.</param>
+    [TestMethod]
+    [DataRow(null, typeof(ArgumentNullException), DisplayName = "NullOrEmptyEntityTypeName Null")]
+    [DataRow("", typeof(ArgumentException), DisplayName = "NullOrEmptyEntityTypeName Empty")]
+    public void WithTableHints_ForNullOrEmptyEntityTypeName_ThrowsArgumentException(string? entityTypeName, Type exceptionType)
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        // ACT / ASSERT
+        Exception e = Assert.Throws<Exception>(() => context.TestTable1.WithTableHints(tableHints => tableHints.For(entityTypeName!, SqlServerTableHints.NoLock)), "Unexpected exception");
+        Assert.AreEqual(exceptionType, e.GetType(), "Unexpected exception type");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with a name that isn't the name of an entity type in the model.
+    /// </summary>
+    /// <remarks>A shared type entity type's class name isn't its name, so it isn't found either.</remarks>
+    [TestMethod]
+    public void WithTableHints_ForUnknownEntityTypeName_ThrowsArgumentException()
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        // ACT / ASSERT
+        Assert.ThrowsExactly<ArgumentException>(() => context.TestTable1.WithTableHints(tableHints => tableHints.For("Unknown", SqlServerTableHints.NoLock)), "Unexpected exception (not in the model)");
+        Assert.ThrowsExactly<ArgumentException>(() => context.TestTable1.WithTableHints(tableHints => tableHints.For(typeof(FreeText).FullName!, SqlServerTableHints.NoLock)), "Unexpected exception (shared type entity type's class name)");
+    }
+
+    /// <summary>
+    /// Test TableHintsBuilder.For with an entity type name and a Null IEnumerable TableHints parameter.
+    /// </summary>
+    [TestMethod]
+    public void WithTableHints_ForEntityTypeNameNullTableHints_ThrowsArgumentNullException()
+    {
+        // ARRANGE
+        using Context context = new(
+            DatabaseTypes.SqlServer,
+            DatabaseUtils.GetDummyConnectionString(DatabaseTypes.SqlServer),
+            optionsBuilder => optionsBuilder.UseTableHintExtensions());
+
+        IEnumerable<ITableHint> tableHints = null!;
+
+        // ACT / ASSERT
+        Assert.ThrowsExactly<ArgumentNullException>(() => context.TestTable1.WithTableHints(builder => builder.For(Context.TestFreeTextTableName, tableHints)), "Unexpected exception");
     }
 
     /// <summary>
