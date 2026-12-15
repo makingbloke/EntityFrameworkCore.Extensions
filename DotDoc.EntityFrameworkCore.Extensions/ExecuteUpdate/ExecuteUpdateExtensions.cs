@@ -483,7 +483,7 @@ public static class ExecuteUpdateExtensions
     #region private methods
 
     /// <summary>
-    /// Runs the captured SQL, which returns the rows it changed (RETURNING / OUTPUT), and reads them as entities.
+    /// Runs the captured SQL, which returns the rows it changed (RETURNING / OUTPUT), and reads them as entities, in a transaction on SQLite.
     /// </summary>
     /// <typeparam name="TSource">The type of the elements of <paramref name="source" />.</typeparam>
     /// <param name="source">The query the SQL was captured from.</param>
@@ -494,6 +494,36 @@ public static class ExecuteUpdateExtensions
     /// <returns>The rows.</returns>
     /// <exception cref="InvalidOperationException"><typeparamref name="TSource"/> is a shared type and its entity type can't be found in <paramref name="source"/>.</exception>
     private static async Task<List<TSource>> ReadRowsAsync<TSource>(IQueryable<TSource> source, DbContext context, string sql, object[] parameters, CancellationToken cancellationToken)
+        where TSource : class
+    {
+        // Outside a transaction, SQLite commits a statement with RETURNING as its last row is read. Microsoft.Data.Sqlite only waits for a busy
+        // database when a statement starts, and leaves SQLite's busy_timeout at 0, so the commit fails at once ("database is locked") if another
+        // connection is reading. In a transaction the commit is a statement of its own, which waits. SQL Server needs no transaction, as the
+        // statement commits before its rows are returned.
+        if (context.Database.GetDatabaseType() == DatabaseTypes.Sqlite)
+        {
+            return await ExecuteInTransactionAsync(
+                context,
+                cancellationToken => ReadRowsCoreAsync(source, context, sql, parameters, cancellationToken),
+                cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return await ReadRowsCoreAsync(source, context, sql, parameters, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs the captured SQL, which returns the rows it changed (RETURNING / OUTPUT), and reads them as entities.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the elements of <paramref name="source" />.</typeparam>
+    /// <param name="source">The query the SQL was captured from.</param>
+    /// <param name="context">The query's <see cref="DbContext"/>.</param>
+    /// <param name="sql">The captured SQL, with its braces escaped.</param>
+    /// <param name="parameters">The captured parameters.</param>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
+    /// <returns>The rows.</returns>
+    /// <exception cref="InvalidOperationException"><typeparamref name="TSource"/> is a shared type and its entity type can't be found in <paramref name="source"/>.</exception>
+    private static async Task<List<TSource>> ReadRowsCoreAsync<TSource>(IQueryable<TSource> source, DbContext context, string sql, object[] parameters, CancellationToken cancellationToken)
         where TSource : class
     {
         // The rows are read through the entity type, so its mapping (column names, value converters, inheritance) is used. SqlQueryRaw
@@ -1099,9 +1129,7 @@ public static class ExecuteUpdateExtensions
         /// <returns>The type, or <see langword="null"/> if the comparison isn't of the entity's <c>GetType()</c> with a type.</returns>
         private Type? GetComparedType(Expression getTypeCall, Expression type)
         {
-            return getTypeCall is MethodCallExpression { Method.Name: nameof(GetType), Arguments: [], Object: { } instance }
-                && instance == this._parameter
-                && type is ConstantExpression { Value: Type comparedType }
+            return getTypeCall is MethodCallExpression { Method.Name: nameof(GetType), Arguments: [], Object: { } instance } && instance == this._parameter && type is ConstantExpression { Value: Type comparedType }
                 ? comparedType
                 : null;
         }

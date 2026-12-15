@@ -1,4 +1,10 @@
-﻿### Version 7.0.0.2 - 04th December 2026
+﻿### Version 7.0.0.3 - 15th December 2026
+
+* Fixed issue on SQLite where `ExecuteDeleteGetRowsAsync`, `ExecuteInsertGetRowAsync` and `ExecuteUpdateGetRowsAsync` failed at once with "database is locked" if another connection was reading the database, rather than waiting for it. Outside a transaction, SQLite commits a statement with `RETURNING` as its last row is read, and Microsoft.Data.Sqlite doesn't wait for a busy database then. On SQLite they now run in a transaction of their own if the caller hasn't started one, as the `ExecuteUpsert` methods already did, and its commit waits.  
+* Updated Entity Framework Core to the latest version.  
+* Changed back to using the StyleCopAnalyzers NuGet package.  
+
+### Version 7.0.0.2 - 04th December 2026
 
 * Added two `For` overloads to `TableHintsBuilder` (used by `WithTableHints`), for entity types that `For<TEntity>` can't name, such as shared type entity types (e.g. one class mapped to several entity types, each with its own table):
   * `For(IEntityType entityType, params IEnumerable<ITableHint> tableHints)` takes the entity type itself. It throws an `ArgumentException` if the entity type isn't in the model of the query's context (e.g. it's from another context's model).

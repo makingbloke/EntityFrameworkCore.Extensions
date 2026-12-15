@@ -360,7 +360,9 @@ public class TableHintsTests
 
             nameof(ExecuteUpdateExtensions.ExecuteInsertGetRowAsync) => await source
                 .ExecuteInsertGetRowAsync(builder => builder.SetProperty(e => e.TestField, value), this._testContext.CancellationToken)
-                .ConfigureAwait(false) is not null ? 1 : 0,
+                .ConfigureAwait(false) is not null
+                    ? 1
+                    : 0,
 
             nameof(ExecuteUpdateExtensions.ExecuteUpdateGetRowsAsync) => (await source
                 .Where(e => e.Id == 1)

@@ -10,6 +10,7 @@ using DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using System.Data.Common;
 
@@ -786,6 +787,80 @@ public class ExecuteDeleteGetRowsTests
 
         List<string> remaining = await context.Set<NavigationChild>().Select(e => e.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
         Assert.AreEqual("Other child", string.Join(",", remaining), "Unexpected rows left");
+    }
+
+    /// <summary>
+    /// Test ExecuteDeleteGetRowsAsync on SQLite waits for another connection that is reading the database.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Outside a transaction, SQLite commits a DELETE ... RETURNING as its last row is read, and Microsoft.Data.Sqlite doesn't wait for the
+    /// reader to finish then, so the call would fail at once with "database is locked".
+    /// </remarks>
+    [TestMethod]
+    public async Task ExecuteDeleteGetRowsAsync_SqliteWhileAnotherConnectionReads_WaitsAndDeletesRows()
+    {
+        // ARRANGE
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            DatabaseTypes.Sqlite,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions())
+            .ConfigureAwait(false);
+
+        await DatabaseUtils.CreateTestTableEntriesAsync(context, "TestValue", 3, this._testContext.CancellationToken).ConfigureAwait(false);
+
+        Task readLockReleased = ExecuteUpdateTestUtils.HoldSqliteReadLock(this._testContext, TimeSpan.FromSeconds(1));
+
+        // ACT
+        IList<TestTable1> rows = await context.TestTable1.ExecuteDeleteGetRowsAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ASSERT
+        await readLockReleased.ConfigureAwait(false);
+
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+        Assert.HasCount(3, rows, "Unexpected count");
+
+        int rowCount = await context.TestTable1.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(0, rowCount, "The rows have not been deleted");
+    }
+
+    /// <summary>
+    /// Test ExecuteDeleteGetRowsAsync runs in a transaction already started by the caller.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"ExistingTransaction {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"ExistingTransaction {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteDeleteGetRowsAsync_ExistingTransaction_EnlistsInIt(string databaseType)
+    {
+        // ARRANGE
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions())
+            .ConfigureAwait(false);
+
+        await DatabaseUtils.CreateTestTableEntriesAsync(context, "TestValue", 3, this._testContext.CancellationToken).ConfigureAwait(false);
+
+        // ACT
+        IList<TestTable1> rows;
+        await using (IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(this._testContext.CancellationToken).ConfigureAwait(false))
+        {
+            rows = await context.TestTable1.ExecuteDeleteGetRowsAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.AreSame(transaction, context.Database.CurrentTransaction, "Caller transaction should still be current");
+
+            await transaction.RollbackAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+        }
+
+        // ASSERT
+        Assert.HasCount(3, rows, "Unexpected count");
+
+        int rowCount = await context.TestTable1.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(3, rowCount, "Delete should have been rolled back with the caller transaction");
     }
 
     #endregion ExecuteDeleteGetRowsAsync tests

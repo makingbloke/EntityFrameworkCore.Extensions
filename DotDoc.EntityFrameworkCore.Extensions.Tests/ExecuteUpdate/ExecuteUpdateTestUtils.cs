@@ -4,11 +4,14 @@
 
 using DotDoc.EntityFrameworkCore.Extensions.DatabaseType;
 using DotDoc.EntityFrameworkCore.Extensions.ExecuteUpdate;
+using DotDoc.EntityFrameworkCore.Extensions.Tests.Data;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model;
 using DotDoc.EntityFrameworkCore.Extensions.Tests.Model.ExecuteUpdate;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 
 namespace DotDoc.EntityFrameworkCore.Extensions.Tests.ExecuteUpdate;
 
@@ -179,6 +182,33 @@ internal static class ExecuteUpdateTestUtils
     }
 
     /// <summary>
+    /// Hold a read lock on the test's SQLite database from another connection, as another reader would, then release it after a while.
+    /// </summary>
+    /// <param name="testContext">The MSTest test context, for the test's database and cancellation token.</param>
+    /// <param name="holdFor">How long to hold the lock.</param>
+    /// <returns>A <see cref="Task"/> that completes when the lock has been released.</returns>
+    /// <remarks>
+    /// The lock is held when this returns: the other connection has read the database in a transaction, which keeps SQLite's shared lock
+    /// until it commits. A connection that wants to commit a write has to wait for it.
+    /// </remarks>
+    internal static Task HoldSqliteReadLock(TestContext testContext, TimeSpan holdFor)
+    {
+        SqliteConnection connection = new(DatabaseUtils.GetConnectionString(testContext, DatabaseTypes.Sqlite));
+        connection.Open();
+
+        SqliteTransaction transaction = connection.BeginTransaction(deferred: true);
+
+        using (SqliteCommand command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = "SELECT COUNT(*) FROM sqlite_master";
+            command.ExecuteScalar();
+        }
+
+        return ReleaseSqliteReadLockAsync(connection, transaction, holdFor, testContext.CancellationToken);
+    }
+
+    /// <summary>
     /// Turn off the RETURNING (SQLite) / OUTPUT (SQL Server) clause for <see cref="TestTable1"/>.
     /// </summary>
     /// <param name="modelBuilder">The model builder.</param>
@@ -205,4 +235,25 @@ internal static class ExecuteUpdateTestUtils
     }
 
     #endregion internal methods
+
+    #region private methods
+
+    /// <summary>
+    /// Release the read lock held by <see cref="HoldSqliteReadLock"/> after a while.
+    /// </summary>
+    /// <param name="connection">The connection holding the lock.</param>
+    /// <param name="transaction">The transaction holding the lock.</param>
+    /// <param name="holdFor">How long to hold the lock.</param>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    private static async Task ReleaseSqliteReadLockAsync(SqliteConnection connection, SqliteTransaction transaction, TimeSpan holdFor, CancellationToken cancellationToken)
+    {
+        await using ConfiguredAsyncDisposable configuredConnection = connection.ConfigureAwait(false);
+        await using ConfiguredAsyncDisposable configuredTransaction = transaction.ConfigureAwait(false);
+
+        await Task.Delay(holdFor, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    #endregion private methods
 }

@@ -858,5 +858,49 @@ public class ExecuteInsertGetRowTests
         Assert.AreEqual(1, rowCount, "Unexpected count");
     }
 
+    /// <summary>
+    /// Test ExecuteInsertGetRowAsync on SQLite waits for another connection that is reading the database.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Outside a transaction, SQLite commits an INSERT ... RETURNING as its row is read, and Microsoft.Data.Sqlite doesn't wait for the
+    /// reader to finish then, so the call would fail at once with "database is locked".
+    /// </remarks>
+    [TestMethod]
+    public async Task ExecuteInsertGetRowAsync_SqliteWhileAnotherConnectionReads_WaitsAndInsertsRow()
+    {
+        // ARRANGE
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            DatabaseTypes.Sqlite,
+            customConfigurationActions: optionsBuilder => optionsBuilder.UseExecuteUpdateExtensions())
+            .ConfigureAwait(false);
+
+        string value = "TestValue";
+
+        Task readLockReleased = ExecuteUpdateTestUtils.HoldSqliteReadLock(this._testContext, TimeSpan.FromSeconds(1));
+
+        // ACT
+        TestTable1 row = await context.TestTable1
+            .ExecuteInsertGetRowAsync(builder => builder.SetProperty(e => e.TestField, value), this._testContext.CancellationToken)
+            .ConfigureAwait(false);
+
+        // ASSERT
+        await readLockReleased.ConfigureAwait(false);
+
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+        Assert.AreEqual(value, row.TestField, "Unexpected field value");
+
+        List<TestTable1> storedRows = await context.TestTable1
+            .AsNoTracking()
+            .ToListAsync(this._testContext.CancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.HasCount(1, storedRows, "The row has not been inserted");
+        Assert.AreEqual(row.Id, storedRows[0].Id, "Unexpected stored Id value");
+    }
+
     #endregion ExecuteInsertGetRowAsync tests
 }
