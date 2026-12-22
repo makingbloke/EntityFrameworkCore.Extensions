@@ -903,5 +903,55 @@ public class ExecuteUpdateGetRowsTests
         Assert.IsTrue(storedRows.All(r => r.TestField == updatedValue), "The rows have not been updated in the table");
     }
 
+    /// <summary>
+    /// Test ExecuteUpdateGetRowsAsync cancelled after the update has run, but before its rows have been read, updates nothing.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Outside a transaction, SQL Server commits the update before its rows are returned, so the rows would be updated without being returned.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"CancelledBeforeRowsRead {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"CancelledBeforeRowsRead {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteUpdateGetRowsAsync_CancelledBeforeRowsRead_UpdatesNothing(string databaseType)
+    {
+        // ARRANGE
+        CancellingReaderInterceptor interceptor = new();
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder
+                .UseExecuteUpdateExtensions()
+                .AddInterceptors(interceptor))
+            .ConfigureAwait(false);
+
+        string originalValue = "Original TestValue";
+
+        await DatabaseUtils.CreateTestTableEntriesAsync(context, originalValue, 3, this._testContext.CancellationToken).ConfigureAwait(false);
+
+        using CancellationTokenSource cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(this._testContext.CancellationToken);
+        interceptor.CancelAfterNextReader(cancellationTokenSource);
+
+        // ACT / ASSERT
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => context.TestTable1.ExecuteUpdateGetRowsAsync(builder => builder.SetProperty(e => e.TestField, "Updated TestValue"), cancellationTokenSource.Token),
+            "Unexpected exception")
+            .ConfigureAwait(false);
+
+        Assert.IsTrue(interceptor.HasCancelled, "The token was not cancelled");
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        List<TestTable1> storedRows = await context.TestTable1
+            .AsNoTracking()
+            .ToListAsync(this._testContext.CancellationToken)
+            .ConfigureAwait(false);
+
+        Assert.HasCount(3, storedRows, "Unexpected count");
+        Assert.IsTrue(storedRows.All(r => r.TestField == originalValue), "The rows have been updated in the table");
+    }
+
     #endregion ExecuteUpdateGetRowsAsync tests
 }

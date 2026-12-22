@@ -1,4 +1,9 @@
-﻿### Version 7.0.0.3 - 15th December 2026
+﻿### Version 7.0.0.4 - 22nd December 2026
+
+* Fixed issue on SQL Server where `ExecuteDeleteGetRowsAsync`, `ExecuteInsertGetRowAsync` and `ExecuteUpdateGetRowsAsync`, cancelled after the statement had run but before its rows had been read, threw an `OperationCanceledException` but kept the change, so the rows were deleted, inserted or updated without being returned. Outside a transaction, SQL Server commits the statement before its rows are returned. They now run in a transaction of their own on SQL Server too, if the caller hasn't started one, which is only committed once the rows have been read, so a cancellation before then changes nothing.  
+* The transaction the `ExecuteUpsert` methods and the methods above begin themselves is now committed without the cancellation token, so once they've finished, their result is always returned with their changes committed. Before, a cancellation during the commit could leave the changes committed but throw an `OperationCanceledException`.  
+
+### Version 7.0.0.3 - 15th December 2026
 
 * Fixed issue on SQLite where `ExecuteDeleteGetRowsAsync`, `ExecuteInsertGetRowAsync` and `ExecuteUpdateGetRowsAsync` failed at once with "database is locked" if another connection was reading the database, rather than waiting for it. Outside a transaction, SQLite commits a statement with `RETURNING` as its last row is read, and Microsoft.Data.Sqlite doesn't wait for a busy database then. On SQLite they now run in a transaction of their own if the caller hasn't started one, as the `ExecuteUpsert` methods already did, and its commit waits.  
 * Updated Entity Framework Core to the latest version.  

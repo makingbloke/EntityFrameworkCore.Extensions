@@ -95,6 +95,8 @@ public static class ExecuteUpdateExtensions
     /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, or the query uses an operator that can't be used in a delete.</exception>
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
+    /// The delete runs in the caller's transaction if there is one, otherwise in one of its own that is only committed once the rows have
+    /// been read, so a cancellation before then leaves nothing deleted.
     /// The rows returned don't include related entities, even ones the model includes automatically (<c>AutoInclude</c>).
     /// </remarks>
     public static async Task<IList<TSource>> ExecuteDeleteGetRowsAsync<TSource>(this IQueryable<TSource> source, CancellationToken cancellationToken = default)
@@ -121,8 +123,12 @@ public static class ExecuteUpdateExtensions
                 throw new InvalidOperationException("The SQL for the delete was not captured.");
             }
 
-            // Execute the delete and get the deleted rows.
-            List<TSource> results = await ReadRowsAsync(source, context, state.Sql, state.Parameters, cancellationToken).ConfigureAwait(false);
+            // Execute the delete and get the deleted rows, in a transaction.
+            List<TSource> results = await ExecuteInTransactionAsync(
+                context,
+                cancellationToken => ReadRowsAsync(source, context, state.Sql, state.Parameters, cancellationToken),
+                cancellationToken)
+                .ConfigureAwait(false);
 
             return results;
         }
@@ -193,6 +199,8 @@ public static class ExecuteUpdateExtensions
     /// <remarks>
     /// For an entity type in a table-per-hierarchy inheritance hierarchy, the discriminator is set to the entity type's value, as <c>SaveChanges</c> does,
     /// unless <paramref name="setPropertyCalls"/> sets it.
+    /// The insert runs in the caller's transaction if there is one, otherwise in one of its own that is only committed once the row has
+    /// been read, so a cancellation before then leaves nothing inserted.
     /// The row returned doesn't include related entities, even ones the model includes automatically (<c>AutoInclude</c>).
     /// </remarks>
     public static async Task<TSource> ExecuteInsertGetRowAsync<TSource>(this IQueryable<TSource> source, Action<UpdateSettersBuilder<TSource>> setPropertyCalls, CancellationToken cancellationToken = default)
@@ -226,8 +234,12 @@ public static class ExecuteUpdateExtensions
                 throw new InvalidOperationException("The SQL for the insert was not captured.");
             }
 
-            // Execute the insert and get the inserted rows.
-            List<TSource> results = await ReadRowsAsync(source, context, state.Sql, state.Parameters, cancellationToken).ConfigureAwait(false);
+            // Execute the insert and get the inserted rows, in a transaction.
+            List<TSource> results = await ExecuteInTransactionAsync(
+                context,
+                cancellationToken => ReadRowsAsync(source, context, state.Sql, state.Parameters, cancellationToken),
+                cancellationToken)
+                .ConfigureAwait(false);
 
             if (results.Count != 1)
             {
@@ -281,6 +293,8 @@ public static class ExecuteUpdateExtensions
     /// <exception cref="InvalidOperationException">The database provider is not relational, <see cref="UseExecuteUpdateExtensions"/> was not called when configuring the DbContext, another extension library has replaced its query generator, another ExecuteUpdate call is in progress on the DbContext, or the query uses an operator that can't be used in an update.</exception>
     /// <exception cref="NotSupportedException">The table is configured with <c>UseSqlOutputClause(false)</c> (SQL Server) / <c>UseSqlReturningClause(false)</c> (SQLite), the entity type (or a type derived from it) has an owned type (<c>OwnsOne</c> / <c>OwnsMany</c>), or the entity type is in an inheritance hierarchy mapped with TPT or TPC (<c>UseTptMappingStrategy</c> / <c>UseTpcMappingStrategy</c>).</exception>
     /// <remarks>
+    /// The update runs in the caller's transaction if there is one, otherwise in one of its own that is only committed once the rows have
+    /// been read, so a cancellation before then leaves nothing updated.
     /// The rows returned don't include related entities, even ones the model includes automatically (<c>AutoInclude</c>).
     /// </remarks>
     public static async Task<IList<TSource>> ExecuteUpdateGetRowsAsync<TSource>(this IQueryable<TSource> source, Action<UpdateSettersBuilder<TSource>> setPropertyCalls, CancellationToken cancellationToken = default)
@@ -310,8 +324,12 @@ public static class ExecuteUpdateExtensions
                 throw new InvalidOperationException("The SQL for the update was not captured.");
             }
 
-            // Execute the update and get the updated rows.
-            List<TSource> results = await ReadRowsAsync(source, context, state.Sql, state.Parameters, cancellationToken).ConfigureAwait(false);
+            // Execute the update and get the updated rows, in a transaction.
+            List<TSource> results = await ExecuteInTransactionAsync(
+                context,
+                cancellationToken => ReadRowsAsync(source, context, state.Sql, state.Parameters, cancellationToken),
+                cancellationToken)
+                .ConfigureAwait(false);
 
             return results;
         }
@@ -483,36 +501,6 @@ public static class ExecuteUpdateExtensions
     #region private methods
 
     /// <summary>
-    /// Runs the captured SQL, which returns the rows it changed (RETURNING / OUTPUT), and reads them as entities, in a transaction on SQLite.
-    /// </summary>
-    /// <typeparam name="TSource">The type of the elements of <paramref name="source" />.</typeparam>
-    /// <param name="source">The query the SQL was captured from.</param>
-    /// <param name="context">The query's <see cref="DbContext"/>.</param>
-    /// <param name="sql">The captured SQL, with its braces escaped.</param>
-    /// <param name="parameters">The captured parameters.</param>
-    /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
-    /// <returns>The rows.</returns>
-    /// <exception cref="InvalidOperationException"><typeparamref name="TSource"/> is a shared type and its entity type can't be found in <paramref name="source"/>.</exception>
-    private static async Task<List<TSource>> ReadRowsAsync<TSource>(IQueryable<TSource> source, DbContext context, string sql, object[] parameters, CancellationToken cancellationToken)
-        where TSource : class
-    {
-        // Outside a transaction, SQLite commits a statement with RETURNING as its last row is read. Microsoft.Data.Sqlite only waits for a busy
-        // database when a statement starts, and leaves SQLite's busy_timeout at 0, so the commit fails at once ("database is locked") if another
-        // connection is reading. In a transaction the commit is a statement of its own, which waits. SQL Server needs no transaction, as the
-        // statement commits before its rows are returned.
-        if (context.Database.GetDatabaseType() == DatabaseTypes.Sqlite)
-        {
-            return await ExecuteInTransactionAsync(
-                context,
-                cancellationToken => ReadRowsCoreAsync(source, context, sql, parameters, cancellationToken),
-                cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        return await ReadRowsCoreAsync(source, context, sql, parameters, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// Runs the captured SQL, which returns the rows it changed (RETURNING / OUTPUT), and reads them as entities.
     /// </summary>
     /// <typeparam name="TSource">The type of the elements of <paramref name="source" />.</typeparam>
@@ -523,7 +511,15 @@ public static class ExecuteUpdateExtensions
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
     /// <returns>The rows.</returns>
     /// <exception cref="InvalidOperationException"><typeparamref name="TSource"/> is a shared type and its entity type can't be found in <paramref name="source"/>.</exception>
-    private static async Task<List<TSource>> ReadRowsCoreAsync<TSource>(IQueryable<TSource> source, DbContext context, string sql, object[] parameters, CancellationToken cancellationToken)
+    /// <remarks>
+    /// Callers run this in a transaction (<see cref="ExecuteInTransactionAsync{TResult}"/>). Outside a transaction, SQL Server commits the
+    /// statement before its rows are returned, so a cancellation before they have been read would keep the change and lose the rows. In a
+    /// transaction nothing is committed until the rows have been read, and a cancellation before then rolls the change back. On SQLite,
+    /// outside a transaction, the statement is committed as its last row is read, and Microsoft.Data.Sqlite only waits for a busy database
+    /// when a statement starts, and leaves SQLite's busy_timeout at 0, so the commit fails at once ("database is locked") if another
+    /// connection is reading. In a transaction the commit is a statement of its own, which waits.
+    /// </remarks>
+    private static async Task<List<TSource>> ReadRowsAsync<TSource>(IQueryable<TSource> source, DbContext context, string sql, object[] parameters, CancellationToken cancellationToken)
         where TSource : class
     {
         // The rows are read through the entity type, so its mapping (column names, value converters, inheritance) is used. SqlQueryRaw
@@ -839,7 +835,9 @@ public static class ExecuteUpdateExtensions
 
                     TResult result = await state.Operation(cancellationToken).ConfigureAwait(false);
 
-                    await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                    // Once the operation has finished, the commit isn't cancelled, so its result is always returned with its changes
+                    // committed. A cancellation during the commit could leave them committed but report the operation as cancelled.
+                    await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
 
                     return result;
                 },

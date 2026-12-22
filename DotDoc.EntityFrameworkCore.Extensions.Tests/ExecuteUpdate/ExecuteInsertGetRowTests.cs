@@ -902,5 +902,46 @@ public class ExecuteInsertGetRowTests
         Assert.AreEqual(row.Id, storedRows[0].Id, "Unexpected stored Id value");
     }
 
+    /// <summary>
+    /// Test ExecuteInsertGetRowAsync cancelled after the insert has run, but before its row has been read, inserts nothing.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Outside a transaction, SQL Server commits the insert before its row is returned, so the row would be inserted without being returned.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"CancelledBeforeRowRead {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"CancelledBeforeRowRead {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteInsertGetRowAsync_CancelledBeforeRowRead_InsertsNothing(string databaseType)
+    {
+        // ARRANGE
+        CancellingReaderInterceptor interceptor = new();
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder
+                .UseExecuteUpdateExtensions()
+                .AddInterceptors(interceptor))
+            .ConfigureAwait(false);
+
+        using CancellationTokenSource cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(this._testContext.CancellationToken);
+        interceptor.CancelAfterNextReader(cancellationTokenSource);
+
+        // ACT / ASSERT
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => context.TestTable1.ExecuteInsertGetRowAsync(builder => builder.SetProperty(e => e.TestField, "Inserted TestValue"), cancellationTokenSource.Token),
+            "Unexpected exception")
+            .ConfigureAwait(false);
+
+        Assert.IsTrue(interceptor.HasCancelled, "The token was not cancelled");
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        int rowCount = await context.TestTable1.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(0, rowCount, "The row has been inserted");
+    }
+
     #endregion ExecuteInsertGetRowAsync tests
 }

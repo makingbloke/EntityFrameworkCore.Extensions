@@ -863,5 +863,45 @@ public class ExecuteDeleteGetRowsTests
         Assert.AreEqual(3, rowCount, "Delete should have been rolled back with the caller transaction");
     }
 
+    /// <summary>
+    /// Test ExecuteDeleteGetRowsAsync cancelled after the delete has run, but before its rows have been read, deletes nothing.
+    /// </summary>
+    /// <param name="databaseType">Database type.</param>
+    /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Outside a transaction, SQL Server commits the delete before its rows are returned, so the rows would be deleted without being returned.
+    /// </remarks>
+    [TestMethod]
+    [DataRow(DatabaseTypes.Sqlite, DisplayName = $"CancelledBeforeRowsRead {DatabaseTypes.Sqlite}")]
+    [DataRow(DatabaseTypes.SqlServer, DisplayName = $"CancelledBeforeRowsRead {DatabaseTypes.SqlServer}")]
+    public async Task ExecuteDeleteGetRowsAsync_CancelledBeforeRowsRead_DeletesNothing(string databaseType)
+    {
+        // ARRANGE
+        CancellingReaderInterceptor interceptor = new();
+
+        using Context context = await DatabaseUtils.OpenDatabaseAsync(
+            this._testContext,
+            databaseType,
+            customConfigurationActions: optionsBuilder => optionsBuilder
+                .UseExecuteUpdateExtensions()
+                .AddInterceptors(interceptor))
+            .ConfigureAwait(false);
+
+        await DatabaseUtils.CreateTestTableEntriesAsync(context, "TestValue", 3, this._testContext.CancellationToken).ConfigureAwait(false);
+
+        using CancellationTokenSource cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(this._testContext.CancellationToken);
+        interceptor.CancelAfterNextReader(cancellationTokenSource);
+
+        // ACT / ASSERT
+        await Assert.ThrowsAsync<OperationCanceledException>(() => context.TestTable1.ExecuteDeleteGetRowsAsync(cancellationTokenSource.Token), "Unexpected exception").ConfigureAwait(false);
+
+        Assert.IsTrue(interceptor.HasCancelled, "The token was not cancelled");
+        ExecuteUpdateTestUtils.AssertStateCleared(context);
+        Assert.IsNull(context.Database.CurrentTransaction, "A transaction has been left open");
+
+        int rowCount = await context.TestTable1.CountAsync(this._testContext.CancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(3, rowCount, "The rows have been deleted");
+    }
+
     #endregion ExecuteDeleteGetRowsAsync tests
 }

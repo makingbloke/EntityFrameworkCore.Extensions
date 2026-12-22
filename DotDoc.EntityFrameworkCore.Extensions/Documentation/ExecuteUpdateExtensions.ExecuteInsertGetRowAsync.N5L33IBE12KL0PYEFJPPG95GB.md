@@ -57,4 +57,6 @@ The table is configured with `UseSqlOutputClause(false)` \(SQL Server\) / `UseSq
 ### Remarks
 For an entity type in a table\-per\-hierarchy inheritance hierarchy, the discriminator is set to the entity type's value, as `SaveChanges` does,
 unless [setPropertyCalls](ExecuteUpdateExtensions.ExecuteInsertGetRowAsync.N5L33IBE12KL0PYEFJPPG95GB#DotDoc.EntityFrameworkCore.Extensions.ExecuteUpdate.ExecuteUpdateExtensions.ExecuteInsertGetRowAsync_TSource_(thisSystem.Linq.IQueryable_TSource_,System.Action_Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder_TSource__,System.Threading.CancellationToken).setPropertyCalls 'DotDoc\.EntityFrameworkCore\.Extensions\.ExecuteUpdate\.ExecuteUpdateExtensions\.ExecuteInsertGetRowAsync\<TSource\>\(this System\.Linq\.IQueryable\<TSource\>, System\.Action\<Microsoft\.EntityFrameworkCore\.Query\.UpdateSettersBuilder\<TSource\>\>, System\.Threading\.CancellationToken\)\.setPropertyCalls') sets it\.
+The insert runs in the caller's transaction if there is one, otherwise in one of its own that is only committed once the row has
+been read, so a cancellation before then leaves nothing inserted\.
 The row returned doesn't include related entities, even ones the model includes automatically \(`AutoInclude`\)\.

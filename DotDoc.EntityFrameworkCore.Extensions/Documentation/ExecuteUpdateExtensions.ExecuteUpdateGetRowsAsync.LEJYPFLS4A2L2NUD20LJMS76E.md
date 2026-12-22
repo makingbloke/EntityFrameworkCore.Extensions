@@ -55,4 +55,6 @@ The database provider is not relational, [UseExecuteUpdateExtensions\(this DbCon
 The table is configured with `UseSqlOutputClause(false)` \(SQL Server\) / `UseSqlReturningClause(false)` \(SQLite\), the entity type \(or a type derived from it\) has an owned type \(`OwnsOne` / `OwnsMany`\), or the entity type is in an inheritance hierarchy mapped with TPT or TPC \(`UseTptMappingStrategy` / `UseTpcMappingStrategy`\)\.
 
 ### Remarks
+The update runs in the caller's transaction if there is one, otherwise in one of its own that is only committed once the rows have
+been read, so a cancellation before then leaves nothing updated\.
 The rows returned don't include related entities, even ones the model includes automatically \(`AutoInclude`\)\.
