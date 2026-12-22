@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <Description>EntityFrameworkCore.Extensions Tests.</Description>
-    <Version>7.0.0.2</Version>
+    <Version>7.0.0.4</Version>
   </PropertyGroup>
 
   <PropertyGroup>
